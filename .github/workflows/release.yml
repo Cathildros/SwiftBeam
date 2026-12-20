@@ -44,7 +44,13 @@ jobs:
       - name: Run Core Unit Tests
         run: dotnet test tests/SwiftBeam.Core.Tests/SwiftBeam.Core.Tests.csproj -c Release
 
-      - name: Publish Windows binaries and SwiftBeam-Setup.exe
+      - name: Install WiX Toolset v5.0.2
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+
+      - name: Publish Windows uncompressed app and SwiftBeam-Setup.msi
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File scripts/publish.ps1 -Runtimes win-x64 -Version "$env:RELEASE_VERSION"
 
@@ -52,7 +58,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: win-x64
-          path: dist/win-x64/SwiftBeam-Setup.exe
+          path: dist/win-x64/SwiftBeam-Setup.msi
           if-no-files-found: error
 
   build-linux:
@@ -189,11 +195,11 @@ jobs:
           TAG="v${VER}"
 
           cd release-assets
-          sha256sum SwiftBeam-Setup.exe SwiftBeam-Linux-x64 SwiftBeam-Android.apk > sha256sums.txt
+          sha256sum SwiftBeam-Setup.msi SwiftBeam-Linux-x64 SwiftBeam-Android.apk > sha256sums.txt
           cat sha256sums.txt
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" SwiftBeam-Setup.exe SwiftBeam-Linux-x64 SwiftBeam-Android.apk sha256sums.txt --clobber
+            gh release upload "$TAG" SwiftBeam-Setup.msi SwiftBeam-Linux-x64 SwiftBeam-Android.apk sha256sums.txt --clobber
           else
-            gh release create "$TAG" SwiftBeam-Setup.exe SwiftBeam-Linux-x64 SwiftBeam-Android.apk sha256sums.txt --title "SwiftBeam ${TAG}" --generate-notes
+            gh release create "$TAG" SwiftBeam-Setup.msi SwiftBeam-Linux-x64 SwiftBeam-Android.apk sha256sums.txt --title "SwiftBeam ${TAG}" --generate-notes
           fi

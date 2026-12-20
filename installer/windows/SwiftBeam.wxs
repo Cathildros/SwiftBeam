@@ -1,0 +1,84 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="SwiftBeam"
+           Manufacturer="Cathildros"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="8B7F4E29-3C61-4F7A-9D82-5A1E2B4C6D90"
+           Scope="perUser"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+                  AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="SwiftBeamIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="SwiftBeamIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Cathildros/SwiftBeam" />
+
+    <util:CloseApplication Id="CloseSwiftBeam"
+                           Target="SwiftBeam.exe"
+                           CloseMessage="yes"
+                           RebootPrompt="no" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="SwiftBeam" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Component Id="ShortcutsAndPath"
+               Guid="A93E14B2-6F10-4D3C-8A55-1E9B7C2D4F81"
+               Directory="INSTALLFOLDER">
+      <Shortcut Id="StartMenuShortcut"
+                Directory="ProgramMenuFolder"
+                Name="SwiftBeam"
+                Description="Fast cross-platform parallel file transfer"
+                Target="[INSTALLFOLDER]SwiftBeam.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="SwiftBeamIcon" />
+      <Shortcut Id="DesktopShortcut"
+                Directory="DesktopFolder"
+                Name="SwiftBeam"
+                Description="Fast cross-platform parallel file transfer"
+                Target="[INSTALLFOLDER]SwiftBeam.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="SwiftBeamIcon" />
+      <Environment Id="UserPathEnv"
+                   Name="PATH"
+                   Value="[INSTALLFOLDER]"
+                   Permanent="no"
+                   Part="last"
+                   Action="set"
+                   System="no" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Cathildros\SwiftBeam"
+                     Name="Installed"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+    </Component>
+
+    <Feature Id="MainFeature" Title="SwiftBeam" Level="1">
+      <ComponentRef Id="ShortcutsAndPath" />
+      <Files Directory="INSTALLFOLDER" Include="!(bindpath.app)\**" />
+    </Feature>
+
+    <CustomAction Id="LaunchSwiftBeam"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="[INSTALLFOLDER]SwiftBeam.exe"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="LaunchSwiftBeam"
+              After="InstallFinalize"
+              Condition="NOT REMOVE~=&quot;ALL&quot; AND UILevel &gt;= 3" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

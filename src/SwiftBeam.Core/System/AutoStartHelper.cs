@@ -1,20 +1,15 @@
-using System.Runtime.InteropServices;
-using System.Text;
+using Microsoft.Win32;
 
 namespace SwiftBeam.Core.SystemIntegration;
 
 /// <summary>
 /// Configures launching SwiftBeam minimized to tray at user sign-in on Windows (HKCU Run key via
-/// advapi32 P/Invoke) and Linux (~/.config/autostart/swiftbeam.desktop).
+/// managed Registry API) and Linux (~/.config/autostart/swiftbeam.desktop).
 /// </summary>
 public static class AutoStartHelper
 {
     private const string WindowsRunSubKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AppEntryName = "SwiftBeam";
-
-    private static readonly UIntPtr HKEY_CURRENT_USER = (UIntPtr)0x80000001u;
-    private const int KEY_SET_VALUE = 0x0002;
-    private const uint REG_SZ = 1;
 
     public static bool TrySetAutoStart(bool enabled, string? executablePath = null)
     {
@@ -31,44 +26,27 @@ public static class AutoStartHelper
 
     private static bool SetWindowsAutoStart(bool enabled, string exePath)
     {
-        UIntPtr hKey = UIntPtr.Zero;
+        if (!OperatingSystem.IsWindows())
+            return false;
+
         try
         {
-            int rc = RegCreateKeyExW(
-                HKEY_CURRENT_USER,
-                WindowsRunSubKey,
-                0,
-                null,
-                0,
-                KEY_SET_VALUE,
-                IntPtr.Zero,
-                out hKey,
-                out _);
-
-            if (rc != 0 || hKey == UIntPtr.Zero)
+            using RegistryKey? key = Registry.CurrentUser.CreateSubKey(WindowsRunSubKey, writable: true);
+            if (key is null)
                 return false;
 
             if (enabled)
             {
-                string command = $"\"{exePath}\" --minimized";
-                byte[] bytes = Encoding.Unicode.GetBytes(command + '\0');
-                return RegSetValueExW(hKey, AppEntryName, 0, REG_SZ, bytes, (uint)bytes.Length) == 0;
+                key.SetValue(AppEntryName, $"\"{exePath}\" --minimized", RegistryValueKind.String);
+                return true;
             }
-            else
-            {
-                int delRc = RegDeleteValueW(hKey, AppEntryName);
-                // 2 = ERROR_FILE_NOT_FOUND (already absent)
-                return delRc == 0 || delRc == 2;
-            }
+
+            key.DeleteValue(AppEntryName, throwOnMissingValue: false);
+            return true;
         }
         catch
         {
             return false;
-        }
-        finally
-        {
-            if (hKey != UIntPtr.Zero)
-                RegCloseKey(hKey);
         }
     }
 
@@ -109,33 +87,4 @@ public static class AutoStartHelper
             return false;
         }
     }
-
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-    private static extern int RegCreateKeyExW(
-        UIntPtr hKey,
-        string lpSubKey,
-        uint Reserved,
-        string? lpClass,
-        uint dwOptions,
-        int samDesired,
-        IntPtr lpSecurityAttributes,
-        out UIntPtr phkResult,
-        out uint lpdwDisposition);
-
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-    private static extern int RegSetValueExW(
-        UIntPtr hKey,
-        string lpValueName,
-        uint Reserved,
-        uint dwType,
-        byte[] lpData,
-        uint cbData);
-
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-    private static extern int RegDeleteValueW(
-        UIntPtr hKey,
-        string lpValueName);
-
-    [DllImport("advapi32.dll")]
-    private static extern int RegCloseKey(UIntPtr hKey);
 }

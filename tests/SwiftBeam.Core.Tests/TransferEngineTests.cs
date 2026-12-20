@@ -845,12 +845,12 @@ public sealed class TransferEngineTests : IDisposable
 
         string checksums = """
             # SHA256SUMS
-            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  SwiftBeam-Setup.exe
+            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  SwiftBeam-Setup.msi
             bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *SwiftBeam-Linux-x64
             """;
         Assert.Equal(
             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            GitHubUpdateService.ExtractSha256ForAsset(checksums, "SwiftBeam-Setup.exe"));
+            GitHubUpdateService.ExtractSha256ForAsset(checksums, "SwiftBeam-Setup.msi"));
         Assert.Equal(
             "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             GitHubUpdateService.ExtractSha256ForAsset(checksums, "SwiftBeam-Linux-x64"));
@@ -875,6 +875,11 @@ public sealed class TransferEngineTests : IDisposable
                   "size": 84000000
                 },
                 {
+                  "name": "SwiftBeam-Setup.msi",
+                  "browser_download_url": "https://github.com/Cathildros/SwiftBeam/releases/download/v1.2.0/SwiftBeam-Setup.msi",
+                  "size": 85000000
+                },
+                {
                   "name": "SwiftBeam-Linux-x64",
                   "browser_download_url": "https://github.com/Cathildros/SwiftBeam/releases/download/v1.2.0/SwiftBeam-Linux-x64",
                   "size": 48200000
@@ -895,7 +900,7 @@ public sealed class TransferEngineTests : IDisposable
 
         var winUpdate = GitHubUpdateService.ParseReleaseJson(releaseJson, new Version(1, 0, 0), isWindows: true, isLinux: false, out string? shaUrl);
         Assert.NotNull(winUpdate);
-        Assert.Equal("SwiftBeam-Setup.exe", winUpdate!.AssetName);
+        Assert.Equal("SwiftBeam-Setup.msi", winUpdate!.AssetName);
         Assert.Equal(new Version(1, 2, 0), winUpdate.Version);
         Assert.Equal("https://github.com/Cathildros/SwiftBeam/releases/download/v1.2.0/sha256sums.txt", shaUrl);
 

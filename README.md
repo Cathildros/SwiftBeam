@@ -4,7 +4,7 @@ Lightweight, cross-platform native desktop, CLI, and **Android** file transfer a
 
 ## Key Features
 
-- **Zero-dependency standalone binaries & Android APK** — single executable for Windows (`SwiftBeam-Setup.exe`), Linux (`SwiftBeam-Linux-x64`), and installable native Android app (`SwiftBeam-Android.apk`).
+- **Standard installers & standalone binaries** — zero-UAC Windows MSI (`SwiftBeam-Setup.msi`) installing uncompressed .NET assemblies, standalone Linux binary (`SwiftBeam-Linux-x64`), and installable native Android app (`SwiftBeam-Android.apk`).
 - **Wi-Fi, Wired LAN, and Direct Ethernet/USB-C Cable** — automatically discovers peers across all active interfaces (IPv4 broadcast + IPv6 link-local multicast `ff02::53:4201`) and ranks direct cable links ahead of Wi-Fi.
 - **Pull as many files & folders as you want** — browse remote folders, search/filter, multi-select files and entire directory trees while preserving folder structure.
 - **Parallel transfers** — configurable 1–16 parallel streams: pulls multiple files at once AND splits large files into multi-stream chunks written concurrently.

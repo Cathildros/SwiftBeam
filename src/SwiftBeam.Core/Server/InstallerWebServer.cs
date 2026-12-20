@@ -112,7 +112,8 @@ public sealed class InstallerWebServer : IAsyncDisposable
 
         string? winGui = FindStandaloneBinary(searchRoots, ["win-x64/SwiftBeam.exe", "SwiftBeam.exe"], expectWindowsPe: true);
         string? winCli = FindStandaloneBinary(searchRoots, ["win-x64/swiftbeam-cli.exe", "swiftbeam-cli.exe"], expectWindowsPe: true);
-        string? winInstaller = FindStandaloneBinary(searchRoots, ["win-x64/SwiftBeam-Setup.exe", "SwiftBeam-Setup.exe"], expectWindowsPe: true);
+        string? winInstaller = FindWindowsMsi(searchRoots)
+            ?? FindStandaloneBinary(searchRoots, ["win-x64/SwiftBeam-Setup.exe", "SwiftBeam-Setup.exe"], expectWindowsPe: true);
         string? linuxGui = FindStandaloneBinary(searchRoots, ["linux-x64/SwiftBeam", "SwiftBeam"], expectWindowsPe: false);
         string? linuxCli = FindStandaloneBinary(searchRoots, ["linux-x64/swiftbeam-cli", "swiftbeam-cli"], expectWindowsPe: false);
         string? linuxIcon = null;
@@ -150,6 +151,43 @@ public sealed class InstallerWebServer : IAsyncDisposable
         }
 
         return new InstallerArtifacts(winGui, winCli, linuxGui, linuxCli, linuxIcon, winInstaller, androidApk);
+    }
+
+    private static string? FindWindowsMsi(List<string> roots)
+    {
+        const long MinMsiBytes = 5 * 1024 * 1024;
+        string[] candidates = ["win-x64/SwiftBeam-Setup.msi", "SwiftBeam-Setup.msi"];
+        foreach (string root in roots)
+        {
+            if (!Directory.Exists(root)) continue;
+            foreach (string rel in candidates)
+            {
+                string full = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(full)) continue;
+                try
+                {
+                    if (new FileInfo(full).Length >= MinMsiBytes && LooksLikeMsiPackage(full))
+                        return full;
+                }
+                catch { }
+            }
+        }
+        return null;
+    }
+
+    private static bool LooksLikeMsiPackage(string path)
+    {
+        try
+        {
+            byte[] magic = new byte[4];
+            using var fs = File.OpenRead(path);
+            return fs.Read(magic, 0, 4) == 4 &&
+                   magic[0] == 0xD0 && magic[1] == 0xCF && magic[2] == 0x11 && magic[3] == 0xE0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static string? FindAndroidApk(List<string> roots)
@@ -362,6 +400,10 @@ public sealed class InstallerWebServer : IAsyncDisposable
 
                     case "/download/windows/SwiftBeam.exe":
                         await StreamArtifactAsync(stream, _artifacts.WindowsGuiPath, "SwiftBeam.exe", headOnly, ct).ConfigureAwait(false);
+                        break;
+
+                    case "/download/windows/SwiftBeam-Setup.msi":
+                        await StreamArtifactAsync(stream, _artifacts.WindowsInstallerPath, "SwiftBeam-Setup.msi", headOnly, ct, "application/x-msi").ConfigureAwait(false);
                         break;
 
                     case "/download/windows/SwiftBeam-Setup.exe":
@@ -617,6 +659,20 @@ public sealed class InstallerWebServer : IAsyncDisposable
 
     private string BuildWindowsInstallScript(string baseUrl)
     {
+        if (_artifacts.HasWindowsInstaller &&
+            _artifacts.WindowsInstallerPath!.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
+        {
+            return $$"""
+                $ErrorActionPreference = "Stop"
+                $msiPath = Join-Path $env:TEMP "SwiftBeam-Setup.msi"
+                Write-Host "Downloading SwiftBeam-Setup.msi from {{baseUrl}}..." -ForegroundColor Cyan
+                Invoke-WebRequest -Uri "{{baseUrl}}/download/windows/SwiftBeam-Setup.msi" -OutFile $msiPath
+                Write-Host "Installing SwiftBeam..." -ForegroundColor Green
+                Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$msiPath`" /passive /norestart" -Wait
+                Remove-Item $msiPath -Force -ErrorAction SilentlyContinue
+                """;
+        }
+
         bool hasCli = !string.IsNullOrEmpty(_artifacts.WindowsCliPath) && File.Exists(_artifacts.WindowsCliPath);
         string cliBlock = hasCli
             ? $"""
@@ -663,14 +719,18 @@ public sealed class InstallerWebServer : IAsyncDisposable
             : (_artifacts.HasWindows ? TransferManagerSize(new FileInfo(_artifacts.WindowsGuiPath!).Length) : "");
         string linuxSize = _artifacts.HasLinux ? TransferManagerSize(new FileInfo(_artifacts.LinuxGuiPath!).Length) : "";
 
+        bool isMsiInstaller = _artifacts.HasWindowsInstaller &&
+                              _artifacts.WindowsInstallerPath!.EndsWith(".msi", StringComparison.OrdinalIgnoreCase);
+        string installerFileName = isMsiInstaller ? "SwiftBeam-Setup.msi" : "SwiftBeam-Setup.exe";
+
         string winButtons = _artifacts.HasWindowsInstaller
-            ? (_artifacts.HasWindows
-                ? """
-                  <a class="btn primary" href="/download/windows/SwiftBeam-Setup.exe">Download Windows Installer (SwiftBeam-Setup.exe)</a>
+            ? (_artifacts.HasWindows && !isMsiInstaller
+                ? $"""
+                  <a class="btn primary" href="/download/windows/{installerFileName}">Download Windows Installer ({installerFileName})</a>
                   <a style="color:#a78bfa;font-size:12px;text-align:center;" href="/download/windows/SwiftBeam.exe">Or download portable standalone SwiftBeam.exe</a>
                   """
-                : """
-                  <a class="btn primary" href="/download/windows/SwiftBeam-Setup.exe">Download Windows Installer (SwiftBeam-Setup.exe)</a>
+                : $"""
+                  <a class="btn primary" href="/download/windows/{installerFileName}">Download Windows Installer ({installerFileName})</a>
                   """)
             : """
               <a class="btn primary" href="/download/windows/SwiftBeam.exe">Download SwiftBeam.exe</a>
@@ -683,7 +743,7 @@ public sealed class InstallerWebServer : IAsyncDisposable
                   <h2>Windows (64-bit)</h2>
                   <span class="badge" id="badge-win">{{winSize}}</span>
                 </div>
-                <p>Zero-UAC installer: puts SwiftBeam in your Apps folder with Start Menu, Desktop shortcut &amp; auto-updates.</p>
+                <p>Standard Windows MSI installer (zero-UAC): installs uncompressed .NET assemblies with Start Menu &amp; Desktop shortcuts and in-app updates.</p>
                 {{winButtons}}
                 <div class="cmd-label">Or install &amp; launch in 1 step (PowerShell):</div>
                 <div class="cmd-row">

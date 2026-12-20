@@ -152,7 +152,13 @@ public sealed class GitHubUpdateService
 
             if (isWindows)
             {
-                if (name.Equals("SwiftBeam-Setup.exe", StringComparison.OrdinalIgnoreCase))
+                if (name.Equals("SwiftBeam-Setup.msi", StringComparison.OrdinalIgnoreCase))
+                {
+                    preferredName = name;
+                    preferredUrl = url;
+                    preferredSize = size;
+                }
+                else if (name.Equals("SwiftBeam-Setup.exe", StringComparison.OrdinalIgnoreCase) && preferredName is null)
                 {
                     preferredName = name;
                     preferredUrl = url;
@@ -372,6 +378,17 @@ public sealed class GitHubUpdateService
     {
         string fileName = Path.GetFileName(downloadedFilePath);
         string appDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        if (fileName.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "msiexec.exe",
+                Arguments = $"/i \"{downloadedFilePath}\" /passive /norestart",
+                UseShellExecute = true
+            });
+            return;
+        }
 
         if (fileName.Equals("SwiftBeam-Setup.exe", StringComparison.OrdinalIgnoreCase))
         {
