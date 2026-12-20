@@ -141,6 +141,56 @@
     <Style Selector="ListBox.file-list ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="Background" Value="#3B2466"/>
     </Style>
+    <!-- Ultra-compact qBittorrent-style Transfer Queue & History Table Rows -->
+    <Style Selector="ListBox.transfer-table">
+      <Setter Property="Background" Value="#0B1120"/>
+      <Setter Property="BorderBrush" Value="#1E293B"/>
+      <Setter Property="BorderThickness" Value="0,0,1,1"/>
+      <Setter Property="CornerRadius" Value="0,0,6,6"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.transfer-table ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.transfer-table ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#192338"/>
+    </Style>
+    <Style Selector="ListBox.transfer-table ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2D1E4E"/>
+    </Style>
+    <Style Selector="Button.row-act">
+      <Setter Property="Background" Value="#1E293B"/>
+      <Setter Property="Foreground" Value="#E2E8F0"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="5,1"/>
+      <Setter Property="MinHeight" Value="18"/>
+      <Setter Property="FontSize" Value="9.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.row-act:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#334155"/>
+    </Style>
+    <Style Selector="Button.row-act-primary">
+      <Setter Property="Background" Value="#7C3AED"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="5,1"/>
+      <Setter Property="MinHeight" Value="18"/>
+      <Setter Property="FontSize" Value="9.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.row-act-primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#8B5CF6"/>
+    </Style>
     <Style Selector="CheckBox.compact">
       <Setter Property="MinHeight" Value="16"/>
       <Setter Property="MinWidth" Value="16"/>

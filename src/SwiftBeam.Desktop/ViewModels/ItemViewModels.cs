@@ -189,37 +189,58 @@ public sealed class RemoteEntryViewModel : ObservableObject
 public sealed class TransferItemViewModel : ObservableObject
 {
     private double _progressPercent;
+    private string _progressText = "0.0%";
     private string _statusText = "Queued";
+    private string _statusShortText = "Queued";
     private string _sizeProgressText = string.Empty;
+    private string _compactSizeText = string.Empty;
     private string _speedText = string.Empty;
+    private string _speedDisplayText = "0 B/s";
+    private string _etaText = "∞";
     private string _streamsText = string.Empty;
+    private string _toolTipText = string.Empty;
     private bool _canPause;
     private bool _canResume;
     private bool _canCancel;
     private bool _canMoveToTop;
     private bool _canOpenFolder;
     private IBrush _statusBrush = Brushes.LightSlateGray;
+    private IBrush _progressBarBrush = Brushes.MediumPurple;
+    private IBrush _speedBrush = Brushes.SlateGray;
+    private IBrush _nameBrush = Brushes.WhiteSmoke;
+    private FontWeight _nameWeight = FontWeight.Normal;
 
     private static readonly IBrush BrushBlue = SolidColorBrush.Parse("#A78BFA");
+    private static readonly IBrush BrushVioletFill = SolidColorBrush.Parse("#7C3AED");
     private static readonly IBrush BrushPurple = SolidColorBrush.Parse("#E879F9");
     private static readonly IBrush BrushAmber = SolidColorBrush.Parse("#F59E0B");
     private static readonly IBrush BrushSlate = SolidColorBrush.Parse("#94A3B8");
     private static readonly IBrush BrushGreen = SolidColorBrush.Parse("#10B981");
+    private static readonly IBrush BrushGreenDark = SolidColorBrush.Parse("#059669");
     private static readonly IBrush BrushMint = SolidColorBrush.Parse("#34D399");
-    private static readonly IBrush BrushRed = SolidColorBrush.Parse("#EF4444");
+    private static readonly IBrush BrushRed = SolidColorBrush.Parse("#F87171");
+    private static readonly IBrush BrushRedFill = SolidColorBrush.Parse("#DC2626");
     private static readonly IBrush BrushMuted = SolidColorBrush.Parse("#64748B");
     private static readonly IBrush BrushLight = SolidColorBrush.Parse("#CBD5E1");
+    private static readonly IBrush BrushBright = SolidColorBrush.Parse("#F1F5F9");
 
     public TransferItem Model { get; }
     public string FileName => Model.FileName;
     public string RelativePath => Model.RemoteRelativePath;
     public string DirectionBadge => Model.Direction == TransferDirection.Push ? "↑ SEND" : "↓ PULL";
-    public IBrush DirectionBrush => Model.Direction == TransferDirection.Push ? BrushGreen : BrushBlue;
+    public string DirectionShort => Model.Direction == TransferDirection.Push ? "↑ UP" : "↓ DN";
+    public IBrush DirectionBrush => Model.Direction == TransferDirection.Push ? BrushMint : BrushBlue;
 
     public double ProgressPercent
     {
         get => _progressPercent;
         private set => SetProperty(ref _progressPercent, value);
+    }
+
+    public string ProgressText
+    {
+        get => _progressText;
+        private set => SetProperty(ref _progressText, value);
     }
 
     public string StatusText
@@ -228,10 +249,22 @@ public sealed class TransferItemViewModel : ObservableObject
         private set => SetProperty(ref _statusText, value);
     }
 
+    public string StatusShortText
+    {
+        get => _statusShortText;
+        private set => SetProperty(ref _statusShortText, value);
+    }
+
     public string SizeProgressText
     {
         get => _sizeProgressText;
         private set => SetProperty(ref _sizeProgressText, value);
+    }
+
+    public string CompactSizeText
+    {
+        get => _compactSizeText;
+        private set => SetProperty(ref _compactSizeText, value);
     }
 
     public string SpeedText
@@ -240,10 +273,28 @@ public sealed class TransferItemViewModel : ObservableObject
         private set => SetProperty(ref _speedText, value);
     }
 
+    public string SpeedDisplayText
+    {
+        get => _speedDisplayText;
+        private set => SetProperty(ref _speedDisplayText, value);
+    }
+
+    public string EtaText
+    {
+        get => _etaText;
+        private set => SetProperty(ref _etaText, value);
+    }
+
     public string StreamsText
     {
         get => _streamsText;
         private set => SetProperty(ref _streamsText, value);
+    }
+
+    public string ToolTipText
+    {
+        get => _toolTipText;
+        private set => SetProperty(ref _toolTipText, value);
     }
 
     public bool CanPause
@@ -282,6 +333,30 @@ public sealed class TransferItemViewModel : ObservableObject
         private set => SetProperty(ref _statusBrush, value);
     }
 
+    public IBrush ProgressBarBrush
+    {
+        get => _progressBarBrush;
+        private set => SetProperty(ref _progressBarBrush, value);
+    }
+
+    public IBrush SpeedBrush
+    {
+        get => _speedBrush;
+        private set => SetProperty(ref _speedBrush, value);
+    }
+
+    public IBrush NameBrush
+    {
+        get => _nameBrush;
+        private set => SetProperty(ref _nameBrush, value);
+    }
+
+    public FontWeight NameWeight
+    {
+        get => _nameWeight;
+        private set => SetProperty(ref _nameWeight, value);
+    }
+
     public RelayCommand PauseCommand { get; }
     public RelayCommand ResumeCommand { get; }
     public RelayCommand CancelCommand { get; }
@@ -299,20 +374,63 @@ public sealed class TransferItemViewModel : ObservableObject
 
     public void Refresh()
     {
-        ProgressPercent = Model.ProgressPercent;
+        double pct = Math.Clamp(Model.ProgressPercent, 0.0, 100.0);
+        ProgressPercent = pct;
+        ProgressText = pct >= 99.95 && Model.Status is TransferStatus.Completed or TransferStatus.Skipped
+            ? "100%"
+            : $"{pct:0.0}%";
+
         SizeProgressText = $"{TransferManager.FormatBytes(Model.BytesTransferred)} / {TransferManager.FormatBytes(Model.TotalBytes)}";
+        CompactSizeText = TransferManager.FormatBytes(Model.TotalBytes);
 
         StatusText = string.IsNullOrWhiteSpace(Model.StatusDetail)
             ? Model.Status.ToString()
             : $"{Model.Status}: {Model.StatusDetail}";
 
-        SpeedText = Model.Status == TransferStatus.Transferring && Model.CurrentSpeedBytesPerSec > 0
-            ? $"{TransferManager.FormatBytes((long)Model.CurrentSpeedBytesPerSec)}/s"
-            : string.Empty;
-
         StreamsText = Model.ActiveStreams > 0
             ? $"{Model.ActiveStreams}x"
             : string.Empty;
+
+        StatusShortText = Model.Status switch
+        {
+            TransferStatus.Transferring when Model.Direction == TransferDirection.Push && Model.ActiveStreams > 0
+                => $"Uploading ({Model.ActiveStreams}x)",
+            TransferStatus.Transferring when Model.Direction == TransferDirection.Push
+                => "Uploading",
+            TransferStatus.Transferring when Model.ActiveStreams > 0
+                => $"Downloading ({Model.ActiveStreams}x)",
+            TransferStatus.Transferring
+                => "Downloading",
+            TransferStatus.Verifying => "Verifying...",
+            TransferStatus.Reconnecting => "Reconnecting",
+            TransferStatus.Completed => "Done",
+            TransferStatus.Skipped => "Skipped",
+            TransferStatus.Paused => "Paused",
+            TransferStatus.Failed => string.IsNullOrWhiteSpace(Model.StatusDetail) ? "Failed" : $"Failed: {Model.StatusDetail}",
+            TransferStatus.Cancelled => "Cancelled",
+            _ => "Queued"
+        };
+
+        bool isActiveSpeed = Model.Status == TransferStatus.Transferring && Model.CurrentSpeedBytesPerSec > 0;
+        SpeedText = isActiveSpeed
+            ? $"{TransferManager.FormatBytes((long)Model.CurrentSpeedBytesPerSec)}/s"
+            : string.Empty;
+        SpeedDisplayText = isActiveSpeed ? SpeedText : (Model.Status is TransferStatus.Completed or TransferStatus.Skipped ? string.Empty : "0 B/s");
+        SpeedBrush = isActiveSpeed ? BrushMint : BrushMuted;
+
+        if (isActiveSpeed && Model.TotalBytes > Model.BytesTransferred)
+        {
+            double secs = (Model.TotalBytes - Model.BytesTransferred) / Model.CurrentSpeedBytesPerSec;
+            EtaText = FormatEta(secs);
+        }
+        else if (Model.Status is TransferStatus.Completed or TransferStatus.Skipped)
+        {
+            EtaText = string.Empty;
+        }
+        else
+        {
+            EtaText = "∞";
+        }
 
         CanPause = Model.Status is TransferStatus.Queued or TransferStatus.Transferring or TransferStatus.Reconnecting;
         CanResume = Model.Status is TransferStatus.Paused or TransferStatus.Failed;
@@ -322,6 +440,7 @@ public sealed class TransferItemViewModel : ObservableObject
 
         StatusBrush = Model.Status switch
         {
+            TransferStatus.Transferring when Model.Direction == TransferDirection.Push => BrushMint,
             TransferStatus.Transferring => BrushBlue,
             TransferStatus.Verifying => BrushPurple,
             TransferStatus.Reconnecting => BrushAmber,
@@ -330,8 +449,53 @@ public sealed class TransferItemViewModel : ObservableObject
             TransferStatus.Skipped => BrushMint,
             TransferStatus.Failed => BrushRed,
             TransferStatus.Cancelled => BrushMuted,
+            _ => BrushSlate
+        };
+
+        ProgressBarBrush = Model.Status switch
+        {
+            TransferStatus.Completed or TransferStatus.Skipped => BrushGreen,
+            TransferStatus.Failed => BrushRedFill,
+            TransferStatus.Reconnecting => BrushAmber,
+            TransferStatus.Verifying => BrushPurple,
+            TransferStatus.Transferring when Model.Direction == TransferDirection.Push => BrushGreenDark,
+            TransferStatus.Transferring => BrushVioletFill,
+            _ => Model.Direction == TransferDirection.Push ? BrushGreenDark : BrushVioletFill
+        };
+
+        NameBrush = Model.Status switch
+        {
+            TransferStatus.Transferring => BrushBright,
+            TransferStatus.Completed or TransferStatus.Skipped => BrushMint,
+            TransferStatus.Failed => BrushRed,
+            TransferStatus.Cancelled => BrushMuted,
             _ => BrushLight
         };
+
+        NameWeight = Model.Status is TransferStatus.Transferring or TransferStatus.Verifying
+            ? FontWeight.SemiBold
+            : FontWeight.Normal;
+
+        ToolTipText = string.IsNullOrWhiteSpace(RelativePath)
+            ? $"{FileName}\n{SizeProgressText} • {StatusText}"
+            : $"{FileName}\n{RelativePath}\n{SizeProgressText} • {StatusText}";
+    }
+
+    private static string FormatEta(double seconds)
+    {
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0)
+            return "∞";
+        if (seconds < 60)
+            return $"{Math.Max(1, (int)Math.Ceiling(seconds))}s";
+        if (seconds < 3600)
+        {
+            int mins = (int)(seconds / 60);
+            int remSecs = (int)(seconds % 60);
+            return remSecs > 0 ? $"{mins}m {remSecs}s" : $"{mins}m";
+        }
+        int hrs = (int)(seconds / 3600);
+        int remMins = (int)((seconds % 3600) / 60);
+        return $"{hrs}h {remMins}m";
     }
 }
 

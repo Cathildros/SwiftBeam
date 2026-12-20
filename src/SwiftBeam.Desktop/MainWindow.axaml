@@ -1103,54 +1103,85 @@
                   </StackPanel>
                 </Grid>
 
-                <!-- Transfer Queue Items -->
-                <ListBox Grid.Row="2"
-                         ItemsSource="{Binding Transfers}"
-                         Background="#0B1120"
-                         BorderBrush="#1E293B"
-                         BorderThickness="1"
-                         CornerRadius="6">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TransferItemViewModel">
-                      <Border Background="#111827" BorderBrush="#1F2937" BorderThickness="1"
-                              CornerRadius="6" Padding="8,5" Margin="0,2">
-                        <Grid RowDefinitions="Auto,3,Auto" ColumnDefinitions="*,Auto">
-                          <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="8">
-                            <Border Background="#1E293B" CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
-                              <TextBlock Text="{Binding DirectionBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding DirectionBrush}"/>
-                            </Border>
-                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="12" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding StreamsText}" FontSize="11" FontWeight="Bold" Foreground="#A78BFA" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding SpeedText}" FontSize="11" Foreground="#34D399" VerticalAlignment="Center"/>
-                          </StackPanel>
+                <!-- Compact qBittorrent-style Transfer Table -->
+                <Grid Grid.Row="2" RowDefinitions="Auto,*">
+                  <!-- Aligned Column Header Strip -->
+                  <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,4,20,4">
+                    <Grid ColumnDefinitions="50,*,78,162,118,80,54,126">
+                      <TextBlock Grid.Column="0" Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                      <TextBlock Grid.Column="1" Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" Margin="6,0"/>
+                      <TextBlock Grid.Column="2" Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                      <TextBlock Grid.Column="3" Text="Progress" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                      <TextBlock Grid.Column="4" Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" Margin="8,0,4,0"/>
+                      <TextBlock Grid.Column="5" Text="Speed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,6,0"/>
+                      <TextBlock Grid.Column="6" Text="ETA" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                      <TextBlock Grid.Column="7" Text="Actions" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                    </Grid>
+                  </Border>
 
-                          <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                            <Button Content="Open Folder" Classes="subtle" Padding="6,2" FontSize="10"
-                                    IsVisible="{Binding CanOpenFolder}" Click="OnOpenTransferFolderClick"/>
-                            <Button Content="↑ Top" Classes="subtle" Padding="6,2" FontSize="10"
-                                    IsVisible="{Binding CanMoveToTop}" Command="{Binding MoveToTopCommand}"
-                                    ToolTip.Tip="Prioritize this file to the top of the queue"/>
-                            <Button Content="Pause" Classes="subtle" Padding="6,2" FontSize="10"
-                                    IsVisible="{Binding CanPause}" Command="{Binding PauseCommand}"/>
-                            <Button Content="Resume" Classes="primary" Padding="6,2" FontSize="10"
-                                    IsVisible="{Binding CanResume}" Command="{Binding ResumeCommand}"/>
-                            <Button Content="Cancel" Classes="subtle" Padding="6,2" FontSize="10"
-                                    IsVisible="{Binding CanCancel}" Command="{Binding CancelCommand}"/>
-                          </StackPanel>
+                  <!-- Single-Row Dense Transfer List -->
+                  <ListBox Grid.Row="1"
+                           Classes="transfer-table"
+                           ItemsSource="{Binding Transfers}"
+                           BorderThickness="1,0,1,1">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TransferItemViewModel">
+                        <Border BorderBrush="#162033" BorderThickness="0,0,0,1" Padding="8,2,8,2" MinHeight="24"
+                                Background="Transparent" ToolTip.Tip="{Binding ToolTipText}">
+                          <Grid ColumnDefinitions="50,*,78,162,118,80,54,126" VerticalAlignment="Center">
+                            <TextBlock Grid.Column="0" Text="{Binding DirectionShort}" FontSize="10.5" FontWeight="Bold"
+                                       Foreground="{Binding DirectionBrush}" VerticalAlignment="Center"/>
 
-                          <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Classes="green" Minimum="0" Maximum="100"
-                                       Value="{Binding ProgressPercent}" Height="4" CornerRadius="2"/>
+                            <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="11.5"
+                                       FontWeight="{Binding NameWeight}" Foreground="{Binding NameBrush}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0"/>
 
-                          <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="10"
-                                       Foreground="{Binding StatusBrush}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Grid.Column="1" Text="{Binding SizeProgressText}" FontSize="10" Foreground="#94A3B8"/>
+                            <TextBlock Grid.Column="2" Text="{Binding CompactSizeText}" FontSize="11" Foreground="#CBD5E1"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+
+                            <!-- Inline qBittorrent Progress Bar with Centered % -->
+                            <Grid Grid.Column="3" Height="15" VerticalAlignment="Center" Margin="2,0">
+                              <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
+                                           MinWidth="0"
+                                           Foreground="{Binding ProgressBarBrush}" Background="#1A2234"
+                                           Height="15" CornerRadius="3" VerticalAlignment="Stretch"/>
+                              <TextBlock Text="{Binding ProgressText}" FontSize="9.5" FontWeight="Bold"
+                                         Foreground="#F8FAFC" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <TextBlock Grid.Column="4" Text="{Binding StatusShortText}" FontSize="11" FontWeight="Medium"
+                                       Foreground="{Binding StatusBrush}" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" Margin="8,0,4,0"/>
+
+                            <TextBlock Grid.Column="5" Text="{Binding SpeedDisplayText}" FontSize="11"
+                                       Foreground="{Binding SpeedBrush}" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" Margin="0,0,6,0"/>
+
+                            <TextBlock Grid.Column="6" Text="{Binding EtaText}" FontSize="11" Foreground="#94A3B8"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+
+                            <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="3"
+                                        HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <Button Content="Open" Classes="row-act"
+                                      IsVisible="{Binding CanOpenFolder}" Click="OnOpenTransferFolderClick"
+                                      ToolTip.Tip="Reveal file in folder"/>
+                              <Button Content="↑ Top" Classes="row-act"
+                                      IsVisible="{Binding CanMoveToTop}" Command="{Binding MoveToTopCommand}"
+                                      ToolTip.Tip="Prioritize to top of queue"/>
+                              <Button Content="Pause" Classes="row-act"
+                                      IsVisible="{Binding CanPause}" Command="{Binding PauseCommand}"/>
+                              <Button Content="Resume" Classes="row-act-primary"
+                                      IsVisible="{Binding CanResume}" Command="{Binding ResumeCommand}"/>
+                              <Button Content="✕" Classes="row-act" Foreground="#FCA5A5"
+                                      IsVisible="{Binding CanCancel}" Command="{Binding CancelCommand}"
+                                      ToolTip.Tip="Cancel transfer"/>
+                            </StackPanel>
                           </Grid>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
+                        </Border>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
               </Grid>
             </Grid>
           </Border>
@@ -1259,32 +1290,42 @@
               <Button Grid.Column="4" Content="Clear History" Classes="subtle" CornerRadius="8" Padding="11,6" Command="{Binding ClearHistoryCommand}"/>
             </Grid>
 
-            <Grid Grid.Row="2">
-              <ListBox ItemsSource="{Binding FilteredHistory}"
-                       Background="#0B1120" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8">
+            <Grid Grid.Row="2" RowDefinitions="Auto,*">
+              <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,4,20,4">
+                <Grid ColumnDefinitions="56,*,105,82,78,78,128,48">
+                  <TextBlock Grid.Column="0" Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                  <TextBlock Grid.Column="1" Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" Margin="6,0"/>
+                  <TextBlock Grid.Column="2" Text="Peer" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                  <TextBlock Grid.Column="3" Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                  <TextBlock Grid.Column="4" Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                  <TextBlock Grid.Column="5" Text="Avg" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                  <TextBlock Grid.Column="6" Text="Completed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                  <TextBlock Grid.Column="7" Text="" FontSize="10.5"/>
+                </Grid>
+              </Border>
+              <ListBox Grid.Row="1"
+                       Classes="transfer-table"
+                       ItemsSource="{Binding FilteredHistory}"
+                       BorderThickness="1,0,1,1">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:TransferHistoryItemViewModel">
-                    <Border Background="#111827" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,2">
-                      <Grid ColumnDefinitions="72,*,105,82,82,132,Auto">
-                        <Border Grid.Column="0" Background="#1E293B" CornerRadius="5" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding DirectionBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding DirectionBrush}"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock Text="{Binding PeerName}" FontSize="10.5" Foreground="#94A3B8" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Grid.Column="4" Text="{Binding AvgSpeedText}" FontSize="11" Foreground="#34D399" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Grid.Column="5" Text="{Binding TimestampText}" FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center"/>
-                        <Button Grid.Column="6" Content="Open Folder" Classes="subtle" Padding="8,3" FontSize="10.5"
+                    <Border BorderBrush="#162033" BorderThickness="0,0,0,1" Padding="8,2" MinHeight="24" Background="Transparent">
+                      <Grid ColumnDefinitions="56,*,105,82,78,78,128,48" VerticalAlignment="Center">
+                        <TextBlock Grid.Column="0" Text="{Binding DirectionBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding DirectionBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="11.5" Foreground="#F1F5F9" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding PeerName}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="{Binding SizeText}" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Grid.Column="5" Text="{Binding AvgSpeedText}" FontSize="11" Foreground="#34D399" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Grid.Column="6" Text="{Binding TimestampText}" FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center"/>
+                        <Button Grid.Column="7" Content="Open" Classes="row-act" HorizontalAlignment="Right"
                                 IsVisible="{Binding CanOpenFolder}" Click="OnOpenHistoryFolderClick"/>
                       </Grid>
                     </Border>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock Text="No transfer history recorded yet."
+              <TextBlock Grid.Row="1" Text="No transfer history recorded yet."
                          IsVisible="{Binding HasNoHistoryEntries}"
                          Foreground="#64748B" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
