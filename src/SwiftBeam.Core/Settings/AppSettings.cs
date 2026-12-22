@@ -88,8 +88,12 @@ public sealed class AppSettings
     public bool ShowHiddenFiles { get; set; } = false;
     public List<PinnedFolderEntry> PinnedLocalFolders { get; set; } = [];
     public Dictionary<string, List<PinnedFolderEntry>> PinnedRemoteFoldersByPeer { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly object SaveLock = new();
+
     public List<SavedPeerEntry> SavedPeers { get; set; } = [];
     public List<AutoSyncPairConfig> AutoSyncPairs { get; set; } = [];
+    public Dictionary<string, double> TransferColumnWidths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, double> HistoryColumnWidths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -213,6 +217,8 @@ public sealed class AppSettings
             DownloadDirectory = GetDefaultDownloadDir();
         if (string.IsNullOrWhiteSpace(Pin))
             Pin = PinAuth.GeneratePin();
+        else
+            Pin = PinAuth.NormalizePin(Pin);
         ParallelWorkers = Math.Clamp(ParallelWorkers, 1, 16);
         ChunkSizeMb = Math.Clamp(ChunkSizeMb, 1, 64);
         MaxSpeedMBps = Math.Clamp(MaxSpeedMBps, 0, 10_000);
@@ -220,6 +226,16 @@ public sealed class AppSettings
             UpdateRepo = "Cathildros/SwiftBeam";
         SavedPeers ??= [];
         AutoSyncPairs ??= [];
+        PinnedLocalFolders ??= [];
+        PinnedRemoteFoldersByPeer = PinnedRemoteFoldersByPeer is null
+            ? new Dictionary<string, List<PinnedFolderEntry>>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, List<PinnedFolderEntry>>(PinnedRemoteFoldersByPeer, StringComparer.OrdinalIgnoreCase);
+        TransferColumnWidths = TransferColumnWidths is null
+            ? new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, double>(TransferColumnWidths, StringComparer.OrdinalIgnoreCase);
+        HistoryColumnWidths = HistoryColumnWidths is null
+            ? new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, double>(HistoryColumnWidths, StringComparer.OrdinalIgnoreCase);
         foreach (var pair in AutoSyncPairs)
         {
             if (string.IsNullOrWhiteSpace(pair.Id))
@@ -268,18 +284,23 @@ public sealed class AppSettings
 
     public void Save()
     {
-        try
+        lock (SaveLock)
         {
-            string path = GetSettingsFilePath();
-            string? dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir))
-                Directory.CreateDirectory(dir);
-            string json = JsonSerializer.Serialize(this, JsonOptions);
-            File.WriteAllText(path, json);
-        }
-        catch
-        {
-            // Non-fatal if settings path is read-only
+            try
+            {
+                string path = GetSettingsFilePath();
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+                string json = JsonSerializer.Serialize(this, JsonOptions);
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, path, overwrite: true);
+            }
+            catch
+            {
+                // Non-fatal if settings path is read-only
+            }
         }
     }
 }

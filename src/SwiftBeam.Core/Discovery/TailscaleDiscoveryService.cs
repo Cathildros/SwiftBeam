@@ -141,7 +141,23 @@ public static class TailscaleDiscoveryService
             Task<string> stdoutTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
             Task<string> stderrTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
 
-            await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            try
+            {
+                await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { }
+                return new TailscaleStatusSnapshot(
+                    IsInstalled: true,
+                    IsRunning: false,
+                    BackendState: "Timeout",
+                    SelfIp: null,
+                    SelfHostName: null,
+                    TailnetName: null,
+                    OnlinePeers: Array.Empty<TailscalePeerRecord>());
+            }
+
             string stdout = await stdoutTask.ConfigureAwait(false);
             _ = await stderrTask.ConfigureAwait(false);
 
@@ -159,7 +175,7 @@ public static class TailscaleDiscoveryService
                 TailnetName: null,
                 OnlinePeers: Array.Empty<TailscalePeerRecord>());
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
         }

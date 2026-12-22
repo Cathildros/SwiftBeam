@@ -213,6 +213,7 @@ public static class AutoSyncEngine
             if (!includeHidden && entry.IsHidden) continue;
 
             string rel = MakeRemoteRelative(entry.RelativePath, remoteBaseNorm, entry.Name);
+            if (!IsSafeRelativePath(rel)) continue;
             if (IsIgnored(rel, ignorePatterns)) continue;
 
             if (entry.IsDirectory)
@@ -469,6 +470,21 @@ public static class AutoSyncEngine
         if (norm.Length > 1 && !(norm.Length == 3 && norm[1] == ':'))
             norm = norm.TrimEnd('/');
         return norm;
+    }
+
+    public static bool IsSafeRelativePath(string rel)
+    {
+        if (string.IsNullOrWhiteSpace(rel)) return false;
+        if (rel.IndexOf('\0') >= 0) return false;
+        if (Path.IsPathRooted(rel) || rel.StartsWith('/') || rel.StartsWith('\\')) return false;
+        if (rel.Length >= 2 && rel[1] == ':') return false;
+
+        foreach (string seg in rel.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (seg == "." || seg == "..")
+                return false;
+        }
+        return true;
     }
 
     public static string MakeRemoteRelative(string entryPath, string baseNorm, string fallbackName)

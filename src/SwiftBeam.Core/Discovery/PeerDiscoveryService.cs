@@ -83,8 +83,17 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
 
     public async Task SendProbeNowAsync()
     {
-        await BroadcastPacketAsync("PROBE", CancellationToken.None).ConfigureAwait(false);
-        await ProbeTailscalePeersOnceAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await BroadcastPacketAsync("PROBE", CancellationToken.None).ConfigureAwait(false);
+        }
+        catch { }
+
+        try
+        {
+            await ProbeTailscalePeersOnceAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch { }
     }
 
     private void StartIPv4Listener(CancellationToken ct)
@@ -392,13 +401,13 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
             {
                 await ProbeTailscalePeersOnceAsync(ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 break;
             }
             catch
             {
-                // Ignore transient Tailscale CLI/network errors
+                // Ignore transient Tailscale CLI/network/timeout errors
             }
 
             try
@@ -567,8 +576,8 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
             {
                 foreach (var peer in _peers.Values)
                 {
-                    var maxAge = peer.HasTailscale ? tailscaleMaxAge : lanMaxAge;
-                    peer.PruneEndpoints(maxAge);
+                    if (peer.PruneEndpoints(lanMaxAge, tailscaleMaxAge))
+                        removedAny = true;
                 }
 
                 var staleIds = _peers.Where(kv => kv.Value.BestEndpoint is null)

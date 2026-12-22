@@ -283,7 +283,7 @@ public sealed class TransferItem : IDisposable
 
             SparseFileHelper.TryMarkSparse(_partHandle);
 
-            if (RandomAccess.GetLength(_partHandle) < TotalBytes)
+            if (RandomAccess.GetLength(_partHandle) != TotalBytes)
             {
                 RandomAccess.SetLength(_partHandle, TotalBytes);
             }
@@ -453,7 +453,8 @@ public sealed class TransferItem : IDisposable
     {
         lock (_sync)
         {
-            CloseHandleLocked();
+            if (_inFlightChunks == 0)
+                CloseHandleLocked();
             Status = TransferStatus.Failed;
             StatusDetail = error;
             CurrentSpeedBytesPerSec = 0;

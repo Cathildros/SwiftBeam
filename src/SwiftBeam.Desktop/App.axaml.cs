@@ -143,13 +143,17 @@ public partial class App : Application
                 });
             };
             InstanceGuard?.StartListening(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowMainWindow(win)));
-            desktop.ShutdownRequested += async (_, _) =>
+            desktop.ShutdownRequested += (_, _) =>
             {
                 InstanceGuard?.Dispose();
                 if (OperatingSystem.IsWindows())
                     _windowsTrayIcon?.Dispose();
                 _trayIcon?.Dispose();
-                await vm.DisposeAsync();
+                try
+                {
+                    vm.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+                }
+                catch { }
             };
         }
 

@@ -20,6 +20,7 @@ public sealed record PeerEndpoint(
 
 public sealed class PeerInfo
 {
+    private readonly object _lock = new();
     private readonly Dictionary<string, PeerEndpoint> _endpoints = new(StringComparer.OrdinalIgnoreCase);
 
     public string ServerId { get; }
@@ -44,27 +45,69 @@ public sealed class PeerInfo
     public void UpsertEndpoint(string host, int port, LinkKind kind)
     {
         var now = DateTime.UtcNow;
-        LastSeenUtc = now;
-        _endpoints[host] = new PeerEndpoint(host, port, kind, now);
+        lock (_lock)
+        {
+            LastSeenUtc = now;
+            _endpoints[host] = new PeerEndpoint(host, port, kind, now);
+        }
     }
 
-    public void PruneEndpoints(TimeSpan maxAge)
+    public bool PruneEndpoints(TimeSpan maxAge) => PruneEndpoints(maxAge, maxAge);
+
+    public bool PruneEndpoints(TimeSpan lanMaxAge, TimeSpan tailscaleMaxAge)
     {
-        var cutoff = DateTime.UtcNow - maxAge;
-        var stale = _endpoints.Where(kv => kv.Value.LastSeenUtc < cutoff).Select(kv => kv.Key).ToList();
-        foreach (var k in stale) _endpoints.Remove(k);
+        var now = DateTime.UtcNow;
+        lock (_lock)
+        {
+            var stale = _endpoints
+                .Where(kv =>
+                {
+                    var cutoff = now - (kv.Value.LinkKind == LinkKind.Tailscale ? tailscaleMaxAge : lanMaxAge);
+                    return kv.Value.LastSeenUtc < cutoff;
+                })
+                .Select(kv => kv.Key)
+                .ToList();
+
+            foreach (var k in stale)
+                _endpoints.Remove(k);
+
+            return stale.Count > 0;
+        }
     }
 
-    public IReadOnlyList<PeerEndpoint> OrderedEndpoints => _endpoints.Values
-        .OrderBy(e => (int)e.LinkKind)
-        .ThenBy(e => e.Host.Contains(':') ? 1 : 0) // Prefer IPv4 when same LinkKind, use IPv6 link-local seamlessly for direct cable
-        .ToList();
+    public IReadOnlyList<PeerEndpoint> OrderedEndpoints
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _endpoints.Values
+                    .OrderBy(e => (int)e.LinkKind)
+                    .ThenBy(e => e.Host.Contains(':') ? 1 : 0) // Prefer IPv4 when same LinkKind, use IPv6 link-local seamlessly for direct cable
+                    .ToList();
+            }
+        }
+    }
 
     public PeerEndpoint? BestEndpoint => OrderedEndpoints.FirstOrDefault();
 
-    public bool HasDirectCable => _endpoints.Values.Any(e => e.LinkKind == LinkKind.DirectCable);
+    public bool HasDirectCable
+    {
+        get
+        {
+            lock (_lock)
+                return _endpoints.Values.Any(e => e.LinkKind == LinkKind.DirectCable);
+        }
+    }
 
-    public bool HasTailscale => _endpoints.Values.Any(e => e.LinkKind == LinkKind.Tailscale);
+    public bool HasTailscale
+    {
+        get
+        {
+            lock (_lock)
+                return _endpoints.Values.Any(e => e.LinkKind == LinkKind.Tailscale);
+        }
+    }
 
     public bool IsTailscaleBest => BestEndpoint?.LinkKind == LinkKind.Tailscale;
 }

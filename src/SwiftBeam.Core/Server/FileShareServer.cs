@@ -65,10 +65,53 @@ public sealed class FileShareServer : IAsyncDisposable
     {
         public SafeFileHandle Handle { get; }
         public long LastUsedTicks;
+        private int _activeUsers;
+        private int _disposeRequested;
+
         public PushHandleEntry(SafeFileHandle handle)
         {
             Handle = handle;
             LastUsedTicks = DateTime.UtcNow.Ticks;
+        }
+
+        public bool TryAddRef()
+        {
+            while (true)
+            {
+                if (Volatile.Read(ref _disposeRequested) != 0)
+                    return false;
+                int cur = Volatile.Read(ref _activeUsers);
+                if (Interlocked.CompareExchange(ref _activeUsers, cur + 1, cur) == cur)
+                {
+                    if (Volatile.Read(ref _disposeRequested) != 0)
+                    {
+                        Release();
+                        return false;
+                    }
+                    Interlocked.Exchange(ref LastUsedTicks, DateTime.UtcNow.Ticks);
+                    return true;
+                }
+            }
+        }
+
+        public void Release()
+        {
+            Interlocked.Exchange(ref LastUsedTicks, DateTime.UtcNow.Ticks);
+            if (Interlocked.Decrement(ref _activeUsers) == 0 && Volatile.Read(ref _disposeRequested) != 0)
+            {
+                try { Handle.Dispose(); } catch { }
+            }
+        }
+
+        public bool IsInUse => Volatile.Read(ref _activeUsers) > 0;
+
+        public void RequestDispose()
+        {
+            Interlocked.Exchange(ref _disposeRequested, 1);
+            if (Volatile.Read(ref _activeUsers) == 0)
+            {
+                try { Handle.Dispose(); } catch { }
+            }
         }
     }
 
@@ -78,12 +121,55 @@ public sealed class FileShareServer : IAsyncDisposable
         public long FileSize { get; }
         public long LastWriteTicks { get; }
         public long LastUsedTicks;
+        private int _activeUsers;
+        private int _disposeRequested;
+
         public PullHandleEntry(SafeFileHandle handle, long fileSize, long lastWriteTicks)
         {
             Handle = handle;
             FileSize = fileSize;
             LastWriteTicks = lastWriteTicks;
             LastUsedTicks = DateTime.UtcNow.Ticks;
+        }
+
+        public bool TryAddRef()
+        {
+            while (true)
+            {
+                if (Volatile.Read(ref _disposeRequested) != 0)
+                    return false;
+                int cur = Volatile.Read(ref _activeUsers);
+                if (Interlocked.CompareExchange(ref _activeUsers, cur + 1, cur) == cur)
+                {
+                    if (Volatile.Read(ref _disposeRequested) != 0)
+                    {
+                        Release();
+                        return false;
+                    }
+                    Interlocked.Exchange(ref LastUsedTicks, DateTime.UtcNow.Ticks);
+                    return true;
+                }
+            }
+        }
+
+        public void Release()
+        {
+            Interlocked.Exchange(ref LastUsedTicks, DateTime.UtcNow.Ticks);
+            if (Interlocked.Decrement(ref _activeUsers) == 0 && Volatile.Read(ref _disposeRequested) != 0)
+            {
+                try { Handle.Dispose(); } catch { }
+            }
+        }
+
+        public bool IsInUse => Volatile.Read(ref _activeUsers) > 0;
+
+        public void RequestDispose()
+        {
+            Interlocked.Exchange(ref _disposeRequested, 1);
+            if (Volatile.Read(ref _activeUsers) == 0)
+            {
+                try { Handle.Dispose(); } catch { }
+            }
         }
     }
 
@@ -257,22 +343,22 @@ public sealed class FileShareServer : IAsyncDisposable
             long nowTicks = DateTime.UtcNow.Ticks;
             foreach (var kv in _activePushHandles)
             {
-                if (nowTicks - Interlocked.Read(ref kv.Value.LastUsedTicks) > maxPushIdleTicks)
+                if (!kv.Value.IsInUse && nowTicks - Interlocked.Read(ref kv.Value.LastUsedTicks) > maxPushIdleTicks)
                 {
                     if (_activePushHandles.TryRemove(kv.Key, out var entry))
                     {
-                        try { entry.Handle.Dispose(); } catch { }
+                        entry.RequestDispose();
                     }
                 }
             }
 
             foreach (var kv in _activePullHandles)
             {
-                if (nowTicks - Interlocked.Read(ref kv.Value.LastUsedTicks) > maxPullIdleTicks)
+                if (!kv.Value.IsInUse && nowTicks - Interlocked.Read(ref kv.Value.LastUsedTicks) > maxPullIdleTicks)
                 {
                     if (_activePullHandles.TryRemove(kv.Key, out var entry))
                     {
-                        try { entry.Handle.Dispose(); } catch { }
+                        entry.RequestDispose();
                     }
                 }
             }
@@ -1196,7 +1282,7 @@ public sealed class FileShareServer : IAsyncDisposable
         {
             if (Matches(kv.Key) && _activePullHandles.TryRemove(kv.Key, out var entry))
             {
-                try { entry.Handle.Dispose(); } catch { }
+                entry.RequestDispose();
             }
         }
 
@@ -1204,7 +1290,7 @@ public sealed class FileShareServer : IAsyncDisposable
         {
             if (Matches(kv.Key) && _activePushHandles.TryRemove(kv.Key, out var entry))
             {
-                try { entry.Handle.Dispose(); } catch { }
+                entry.RequestDispose();
             }
         }
     }
@@ -1332,14 +1418,14 @@ public sealed class FileShareServer : IAsyncDisposable
         }
     }
 
-    private async Task<SafeFileHandle> GetOrOpenPullHandleAsync(string fullPath, long fileSize, long lastWriteTicks, CancellationToken ct)
+    private async Task<PullHandleEntry> AcquirePullHandleAsync(string fullPath, long fileSize, long lastWriteTicks, CancellationToken ct)
     {
         if (_activePullHandles.TryGetValue(fullPath, out var existing) &&
             !existing.Handle.IsClosed && !existing.Handle.IsInvalid &&
-            existing.FileSize == fileSize && existing.LastWriteTicks == lastWriteTicks)
+            existing.FileSize == fileSize && existing.LastWriteTicks == lastWriteTicks &&
+            existing.TryAddRef())
         {
-            Interlocked.Exchange(ref existing.LastUsedTicks, DateTime.UtcNow.Ticks);
-            return existing.Handle;
+            return existing;
         }
 
         var fileLock = _pullFileLocks.GetOrAdd(fullPath, _ => new SemaphoreSlim(1, 1));
@@ -1348,21 +1434,22 @@ public sealed class FileShareServer : IAsyncDisposable
         {
             if (_activePullHandles.TryGetValue(fullPath, out existing) &&
                 !existing.Handle.IsClosed && !existing.Handle.IsInvalid &&
-                existing.FileSize == fileSize && existing.LastWriteTicks == lastWriteTicks)
+                existing.FileSize == fileSize && existing.LastWriteTicks == lastWriteTicks &&
+                existing.TryAddRef())
             {
-                Interlocked.Exchange(ref existing.LastUsedTicks, DateTime.UtcNow.Ticks);
-                return existing.Handle;
+                return existing;
             }
 
             if (existing is not null)
             {
-                try { existing.Handle.Dispose(); } catch { }
+                existing.RequestDispose();
             }
 
             var opened = File.OpenHandle(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous | FileOptions.SequentialScan);
             var created = new PullHandleEntry(opened, fileSize, lastWriteTicks);
+            created.TryAddRef();
             _activePullHandles[fullPath] = created;
-            return opened;
+            return created;
         }
         finally
         {
@@ -1386,6 +1473,7 @@ public sealed class FileShareServer : IAsyncDisposable
             return;
         }
 
+        bool headerSent = false;
         try
         {
             var fi = new FileInfo(fullPath);
@@ -1396,6 +1484,7 @@ public sealed class FileShareServer : IAsyncDisposable
 
             await FrameProtocol.WriteJsonFrameAsync(stream, FrameType.PullRangeHeader,
                 new PullRangeHeaderMessage(true, fileSize, fi.LastWriteTimeUtc, offset, requestedLen), ct).ConfigureAwait(false);
+            headerSent = true;
 
             string trackerKey = $"{session.ClientName}|{fullPath}";
             PullTrackerEntry? tracker = requestedLen > 0
@@ -1428,7 +1517,10 @@ public sealed class FileShareServer : IAsyncDisposable
                 SafeFileHandle? ownedHandle = singleShotFullFile
                     ? File.OpenHandle(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous | FileOptions.SequentialScan)
                     : null;
-                var handle = ownedHandle ?? await GetOrOpenPullHandleAsync(fullPath, fileSize, lastWriteTicks, ct).ConfigureAwait(false);
+                PullHandleEntry? leasedPullEntry = ownedHandle is null
+                    ? await AcquirePullHandleAsync(fullPath, fileSize, lastWriteTicks, ct).ConfigureAwait(false)
+                    : null;
+                var handle = ownedHandle ?? leasedPullEntry!.Handle;
                 int frameBufSize = 5 + ProtocolConstants.DataFrameChunkBytes;
                 int compBufSize = 9 + ProtocolConstants.DataFrameChunkBytes;
                 byte[] bufA = ArrayPool<byte>.Shared.Rent(frameBufSize);
@@ -1467,6 +1559,8 @@ public sealed class FileShareServer : IAsyncDisposable
                         remaining -= read;
                         sentInThisRange += read;
                         useA = !useA;
+                        if (leasedPullEntry is not null)
+                            Interlocked.Exchange(ref leasedPullEntry.LastUsedTicks, DateTime.UtcNow.Ticks);
 
                         RecordTransferredBytes(session, read);
                     }
@@ -1501,6 +1595,7 @@ public sealed class FileShareServer : IAsyncDisposable
                         try { await pendingSend.ConfigureAwait(false); } catch { }
                     }
                     ownedHandle?.Dispose();
+                    leasedPullEntry?.Release();
                     ArrayPool<byte>.Shared.Return(bufA);
                     ArrayPool<byte>.Shared.Return(bufB);
                     if (compA is not null) ArrayPool<byte>.Shared.Return(compA);
@@ -1512,8 +1607,15 @@ public sealed class FileShareServer : IAsyncDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not IOException and not ObjectDisposedException)
         {
-            await FrameProtocol.WriteJsonFrameAsync(stream, FrameType.PullRangeHeader,
-                new PullRangeHeaderMessage(false, 0, DateTime.MinValue, 0, 0, ex.Message), ct).ConfigureAwait(false);
+            if (headerSent)
+            {
+                await FrameProtocol.WriteJsonFrameAsync(stream, FrameType.Error, new ErrorMessage(ex.Message), ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await FrameProtocol.WriteJsonFrameAsync(stream, FrameType.PullRangeHeader,
+                    new PullRangeHeaderMessage(false, 0, DateTime.MinValue, 0, 0, ex.Message), ct).ConfigureAwait(false);
+            }
         }
     }
 
@@ -1538,15 +1640,16 @@ public sealed class FileShareServer : IAsyncDisposable
         var fileLock = _pushFileLocks.GetOrAdd(partPath, _ => new SemaphoreSlim(1, 1));
         bool dataEndRead = false;
 
+        PushHandleEntry? entry = null;
         try
         {
-            PushHandleEntry entry;
-            if (!_activePushHandles.TryGetValue(partPath, out entry!) || entry.Handle.IsClosed || entry.Handle.IsInvalid)
+            if (!_activePushHandles.TryGetValue(partPath, out entry) || entry.Handle.IsClosed || entry.Handle.IsInvalid || !entry.TryAddRef())
             {
+                entry = null;
                 await fileLock.WaitAsync(ct).ConfigureAwait(false);
                 try
                 {
-                    if (!_activePushHandles.TryGetValue(partPath, out entry!) || entry.Handle.IsClosed || entry.Handle.IsInvalid)
+                    if (!_activePushHandles.TryGetValue(partPath, out entry) || entry.Handle.IsClosed || entry.Handle.IsInvalid || !entry.TryAddRef())
                     {
                         string? dir = Path.GetDirectoryName(partPath);
                         if (!string.IsNullOrEmpty(dir))
@@ -1554,9 +1657,10 @@ public sealed class FileShareServer : IAsyncDisposable
 
                         var opened = File.OpenHandle(partPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite, FileOptions.Asynchronous);
                         SparseFileHelper.TryMarkSparse(opened);
-                        if (RandomAccess.GetLength(opened) < req.TotalFileSize)
+                        if (RandomAccess.GetLength(opened) != req.TotalFileSize)
                             RandomAccess.SetLength(opened, req.TotalFileSize);
                         entry = new PushHandleEntry(opened);
+                        entry.TryAddRef();
                         _activePushHandles[partPath] = entry;
                     }
                 }
@@ -1609,6 +1713,7 @@ public sealed class FileShareServer : IAsyncDisposable
                         writePos += rawLen;
                         received += rawLen;
                         useA = !useA;
+                        Interlocked.Exchange(ref entry.LastUsedTicks, DateTime.UtcNow.Ticks);
                         RecordTransferredBytes(session, rawLen);
                         continue;
                     }
@@ -1632,6 +1737,7 @@ public sealed class FileShareServer : IAsyncDisposable
                         received += slice;
                         remainingFrame -= slice;
                         useA = !useA;
+                        Interlocked.Exchange(ref entry.LastUsedTicks, DateTime.UtcNow.Ticks);
 
                         RecordTransferredBytes(session, slice);
                     }
@@ -1670,6 +1776,10 @@ public sealed class FileShareServer : IAsyncDisposable
                 : ex.Message;
 
             await FrameProtocol.WriteJsonFrameAsync(stream, FrameType.PushChunkAck, new PushChunkAckMessage(false, errMsg), ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            entry?.Release();
         }
     }
 
@@ -1712,7 +1822,7 @@ public sealed class FileShareServer : IAsyncDisposable
         {
             if (_activePushHandles.TryRemove(partPath, out var openEntry))
             {
-                try { openEntry.Handle.Dispose(); } catch { }
+                openEntry.RequestDispose();
             }
 
             string? dir = Path.GetDirectoryName(fullPath);

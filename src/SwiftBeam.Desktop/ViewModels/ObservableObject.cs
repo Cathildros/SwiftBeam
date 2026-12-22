@@ -68,6 +68,10 @@ public sealed class AsyncRelayCommand : ICommand
         {
             await _execute();
         }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Unhandled AsyncRelayCommand exception: {ex}");
+        }
         finally
         {
             _isRunning = false;

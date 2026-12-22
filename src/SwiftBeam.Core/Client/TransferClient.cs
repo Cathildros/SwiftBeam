@@ -55,26 +55,27 @@ public sealed class TransferClient : IAsyncDisposable
         try
         {
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            connectCts.CancelAfter(TimeSpan.FromSeconds(10));
+            connectCts.CancelAfter(TimeSpan.FromSeconds(15));
+            var handshakeToken = connectCts.Token;
 
             if (IPAddress.TryParse(target.Host, out var ip))
             {
-                await tcp.ConnectAsync(ip, target.Port, connectCts.Token).ConfigureAwait(false);
+                await tcp.ConnectAsync(ip, target.Port, handshakeToken).ConfigureAwait(false);
             }
             else
             {
-                await tcp.ConnectAsync(target.Host, target.Port, connectCts.Token).ConfigureAwait(false);
+                await tcp.ConnectAsync(target.Host, target.Port, handshakeToken).ConfigureAwait(false);
             }
 
             var rawStream = tcp.GetStream();
 
             // 1. Send preamble
             byte[] magic = target.UseTls ? ProtocolConstants.MagicTls.ToArray() : ProtocolConstants.MagicPlain.ToArray();
-            await rawStream.WriteAsync(magic, ct).ConfigureAwait(false);
-            await rawStream.FlushAsync(ct).ConfigureAwait(false);
+            await rawStream.WriteAsync(magic, handshakeToken).ConfigureAwait(false);
+            await rawStream.FlushAsync(handshakeToken).ConfigureAwait(false);
 
             byte[] ack = new byte[1];
-            await FrameProtocol.ReadExactAsync(rawStream, ack, ct).ConfigureAwait(false);
+            await FrameProtocol.ReadExactAsync(rawStream, ack, handshakeToken).ConfigureAwait(false);
             if (ack[0] == ProtocolConstants.PreambleTlsRequired)
                 throw new InvalidOperationException("Remote peer requires TLS encryption. Enable TLS and reconnect.");
             if (ack[0] != ProtocolConstants.PreambleOk)
@@ -86,14 +87,14 @@ public sealed class TransferClient : IAsyncDisposable
             if (target.UseTls)
             {
                 var ssl = new SslStream(rawStream, leaveInnerStreamOpen: true);
-                var sslOpts = TlsHelper.CreateClientOptions(target.Host, hash => remoteCertHash = hash);
-                await ssl.AuthenticateAsClientAsync(sslOpts, ct).ConfigureAwait(false);
                 _sslStream = ssl;
+                var sslOpts = TlsHelper.CreateClientOptions(target.Host, hash => remoteCertHash = hash);
+                await ssl.AuthenticateAsClientAsync(sslOpts, handshakeToken).ConfigureAwait(false);
                 activeStream = ssl;
             }
 
             // 2. Challenge-response PIN authentication
-            var challenge = await FrameProtocol.ReadJsonFrameAsync<AuthChallengeMessage>(activeStream, FrameType.AuthChallenge, ct).ConfigureAwait(false);
+            var challenge = await FrameProtocol.ReadJsonFrameAsync<AuthChallengeMessage>(activeStream, FrameType.AuthChallenge, handshakeToken).ConfigureAwait(false);
 
             byte[] serverNonce = Convert.FromBase64String(challenge.ServerNonceB64);
             byte[] clientNonce = PinAuth.GenerateNonce();
@@ -109,9 +110,9 @@ public sealed class TransferClient : IAsyncDisposable
                 target.ReverseCallbackToken,
                 target.MutualAuthToken);
 
-            await FrameProtocol.WriteJsonFrameAsync(activeStream, FrameType.AuthResponse, response, ct).ConfigureAwait(false);
+            await FrameProtocol.WriteJsonFrameAsync(activeStream, FrameType.AuthResponse, response, handshakeToken).ConfigureAwait(false);
 
-            var authResult = await FrameProtocol.ReadJsonFrameAsync<AuthResultMessage>(activeStream, FrameType.AuthResult, ct).ConfigureAwait(false);
+            var authResult = await FrameProtocol.ReadJsonFrameAsync<AuthResultMessage>(activeStream, FrameType.AuthResult, handshakeToken).ConfigureAwait(false);
             if (!authResult.Success)
                 throw new UnauthorizedAccessException(authResult.Error ?? "Authentication failed.");
 
@@ -391,6 +392,7 @@ public sealed class TransferClient : IAsyncDisposable
             byte[] bufB = ArrayPool<byte>.Shared.Rent(ProtocolConstants.DataFrameChunkBytes);
             byte[]? compBuf = allowCompress ? ArrayPool<byte>.Shared.Rent(ProtocolConstants.DataFrameChunkBytes + 1024) : null;
             Task? pendingWrite = null;
+            bool streamDirty = true;
             try
             {
                 long writePos = header.Offset;
@@ -403,7 +405,10 @@ public sealed class TransferClient : IAsyncDisposable
                         ?? throw new EndOfStreamException("Connection dropped mid-transfer.");
 
                     if (frameHeader.Type == FrameType.DataEnd)
+                    {
+                        streamDirty = false;
                         break;
+                    }
 
                     if (frameHeader.Type == FrameType.Error)
                     {
@@ -468,6 +473,12 @@ public sealed class TransferClient : IAsyncDisposable
                     throw new IOException($"Short transfer: expected {header.Length} bytes, received {received} bytes.");
 
                 return header;
+            }
+            catch
+            {
+                if (streamDirty)
+                    await DisconnectAsync().ConfigureAwait(false);
+                throw;
             }
             finally
             {

@@ -132,13 +132,13 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private double _transferColEtaWidth = 58;
     private double _transferColActionsWidth = 132;
 
-    private double _historyColDirWidth = 56;
-    private double _historyColPeerWidth = 108;
-    private double _historyColStatusWidth = 84;
-    private double _historyColSizeWidth = 80;
-    private double _historyColAvgWidth = 80;
-    private double _historyColTimeWidth = 130;
-    private double _historyColActWidth = 52;
+    private double _historyColDirWidth = 50;
+    private double _historyColPeerWidth = 96;
+    private double _historyColStatusWidth = 76;
+    private double _historyColSizeWidth = 72;
+    private double _historyColAvgWidth = 72;
+    private double _historyColTimeWidth = 114;
+    private double _historyColActWidth = 48;
 
     // Telemetry & Completion Toast
     private double _overallProgressPercent;
@@ -314,6 +314,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         TransferColSpeedWidth = 84;
         TransferColEtaWidth = 58;
         TransferColActionsWidth = 132;
+        SaveColumnWidths();
     }
 
     public (double Left, double Right) GetHistoryColumnPair(string handle) => handle switch
@@ -381,13 +382,53 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     public void ResetHistoryColumns()
     {
-        HistoryColDirWidth = 56;
-        HistoryColPeerWidth = 108;
-        HistoryColStatusWidth = 84;
-        HistoryColSizeWidth = 80;
-        HistoryColAvgWidth = 80;
-        HistoryColTimeWidth = 130;
-        HistoryColActWidth = 52;
+        HistoryColDirWidth = 50;
+        HistoryColPeerWidth = 96;
+        HistoryColStatusWidth = 76;
+        HistoryColSizeWidth = 72;
+        HistoryColAvgWidth = 72;
+        HistoryColTimeWidth = 114;
+        HistoryColActWidth = 48;
+        SaveColumnWidths();
+    }
+
+    private void LoadColumnWidthsFromSettings()
+    {
+        if (_settings.TransferColumnWidths.TryGetValue("Dir", out double v)) TransferColDirWidth = v;
+        if (_settings.TransferColumnWidths.TryGetValue("Size", out v)) TransferColSizeWidth = v;
+        if (_settings.TransferColumnWidths.TryGetValue("Progress", out v)) TransferColProgressWidth = v;
+        if (_settings.TransferColumnWidths.TryGetValue("Status", out v)) TransferColStatusWidth = v;
+        if (_settings.TransferColumnWidths.TryGetValue("Speed", out v)) TransferColSpeedWidth = v;
+        if (_settings.TransferColumnWidths.TryGetValue("Eta", out v)) TransferColEtaWidth = v;
+        if (_settings.TransferColumnWidths.TryGetValue("Actions", out v)) TransferColActionsWidth = v;
+
+        if (_settings.HistoryColumnWidths.TryGetValue("Dir", out v)) HistoryColDirWidth = v;
+        if (_settings.HistoryColumnWidths.TryGetValue("Peer", out v)) HistoryColPeerWidth = v;
+        if (_settings.HistoryColumnWidths.TryGetValue("Status", out v)) HistoryColStatusWidth = v;
+        if (_settings.HistoryColumnWidths.TryGetValue("Size", out v)) HistoryColSizeWidth = v;
+        if (_settings.HistoryColumnWidths.TryGetValue("Avg", out v)) HistoryColAvgWidth = v;
+        if (_settings.HistoryColumnWidths.TryGetValue("Time", out v)) HistoryColTimeWidth = v;
+        if (_settings.HistoryColumnWidths.TryGetValue("Actions", out v)) HistoryColActWidth = v;
+    }
+
+    public void SaveColumnWidths()
+    {
+        _settings.TransferColumnWidths["Dir"] = TransferColDirWidth;
+        _settings.TransferColumnWidths["Size"] = TransferColSizeWidth;
+        _settings.TransferColumnWidths["Progress"] = TransferColProgressWidth;
+        _settings.TransferColumnWidths["Status"] = TransferColStatusWidth;
+        _settings.TransferColumnWidths["Speed"] = TransferColSpeedWidth;
+        _settings.TransferColumnWidths["Eta"] = TransferColEtaWidth;
+        _settings.TransferColumnWidths["Actions"] = TransferColActionsWidth;
+
+        _settings.HistoryColumnWidths["Dir"] = HistoryColDirWidth;
+        _settings.HistoryColumnWidths["Peer"] = HistoryColPeerWidth;
+        _settings.HistoryColumnWidths["Status"] = HistoryColStatusWidth;
+        _settings.HistoryColumnWidths["Size"] = HistoryColSizeWidth;
+        _settings.HistoryColumnWidths["Avg"] = HistoryColAvgWidth;
+        _settings.HistoryColumnWidths["Time"] = HistoryColTimeWidth;
+        _settings.HistoryColumnWidths["Actions"] = HistoryColActWidth;
+        _settings.Save();
     }
 
     // --- Host / Settings properties ---
@@ -476,6 +517,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                 _settings.Save();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HostPinFormatted));
+                if (IsWebPortalRunning) RegenerateQrBitmap();
             }
         }
     }
@@ -494,6 +536,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                 _settings.Save();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HostPinFormatted));
+                if (IsWebPortalRunning) RegenerateQrBitmap();
             }
         }
     }
@@ -732,7 +775,9 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public string TailscaleStatusTitle => _tailscaleStatus.IsRunning
         ? "Tailscale Connected (Remote Ready)"
         : (_tailscaleStatus.IsInstalled
-            ? $"Tailscale {_tailscaleStatus.BackendState}"
+            ? (string.Equals(_tailscaleStatus.BackendState, "Running", StringComparison.OrdinalIgnoreCase)
+                ? "Tailscale Connecting..."
+                : $"Tailscale {_tailscaleStatus.BackendState}")
             : "Remote Access Over the Internet (Tailscale)");
 
     public string TailscaleStatusDetail
@@ -1711,6 +1756,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         ReloadSavedPeersCollection();
         ReloadPinnedLocalFolders();
         LoadHistoryEntries();
+        LoadColumnWidthsFromSettings();
 
         _autoSyncManager.LoadPairs(_settings.AutoSyncPairs);
         ReloadAutoSyncPairsCollection();
@@ -1812,6 +1858,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                 }
             }
             SavePendingQueueSafe();
+            RefreshFailedFlag();
         });
         ClearAllTransfersCommand = new RelayCommand(() =>
         {
@@ -1819,6 +1866,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             _transferMap.Clear();
             Transfers.Clear();
             SavePendingQueueSafe();
+            RefreshFailedFlag();
         });
         SaveSettingsCommand = new RelayCommand(() => { _settings.Save(); AppendLog("Settings saved."); });
         CheckForUpdatesCommand = new AsyncRelayCommand(() => CheckForUpdatesAsync(silentIfUpToDate: false), () => !IsCheckingForUpdates && !IsDownloadingUpdate);
@@ -2454,6 +2502,9 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     // --- Remote Connection & File Browser Logic ---
     public async Task<ConnectAttemptResult> TryConnectAsync()
     {
+        if (IsConnecting)
+            return new ConnectAttemptResult(false, false, null);
+
         ConnectionError = string.Empty;
 
         string host = ConnectHost.Trim();
@@ -2464,8 +2515,36 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             return new ConnectAttemptResult(false, false, msg);
         }
 
-        if (host.StartsWith('[') && host.EndsWith(']'))
-            host = host[1..^1];
+        // Allow pasting "host:port" (e.g. Tailscale "100.80.168.0:45890") or "[ipv6]:port"
+        int? inlinePort = null;
+        if (host.StartsWith('['))
+        {
+            int close = host.IndexOf(']');
+            if (close > 1)
+            {
+                string rest = host[(close + 1)..].Trim();
+                host = host[1..close];
+                if (rest.StartsWith(':') && int.TryParse(rest[1..], out int p) && p is >= 1 and <= 65535)
+                    inlinePort = p;
+            }
+        }
+        else
+        {
+            int firstColon = host.IndexOf(':');
+            int lastColon = host.LastIndexOf(':');
+            if (firstColon > 0 && firstColon == lastColon &&
+                int.TryParse(host[(lastColon + 1)..], out int p) && p is >= 1 and <= 65535)
+            {
+                inlinePort = p;
+                host = host[..lastColon].Trim();
+            }
+        }
+
+        if (inlinePort.HasValue)
+        {
+            ConnectHost = host;
+            ConnectPort = inlinePort.Value.ToString();
+        }
 
         if (!int.TryParse(ConnectPort.Trim(), out int port) || port is < 1 or > 65535)
         {
@@ -3410,11 +3489,12 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         bool useTls = cfg.PeerUseTls;
         string pin = cfg.PeerPin;
 
-        // If a nearby peer matches by device name, prefer its current LAN/Direct IP (handles DHCP IP changes)
+        // If a nearby or Tailscale peer matches by device name, prefer its best live endpoint (thread-safe snapshot)
         if (!string.IsNullOrWhiteSpace(cfg.PeerDeviceName))
         {
-            var livePeer = DiscoveredPeers.FirstOrDefault(p => p.DeviceName.Equals(cfg.PeerDeviceName, StringComparison.OrdinalIgnoreCase));
-            var liveEp = livePeer?.Endpoints.FirstOrDefault();
+            var livePeer = _discovery.GetPeersSnapshot()
+                .FirstOrDefault(p => p.DeviceName.Equals(cfg.PeerDeviceName, StringComparison.OrdinalIgnoreCase));
+            var liveEp = livePeer?.BestEndpoint;
             if (liveEp is not null)
             {
                 host = liveEp.Host;
@@ -3424,7 +3504,11 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
         if (string.IsNullOrWhiteSpace(pin))
         {
-            var saved = SavedPeers.FirstOrDefault(s =>
+            List<SavedPeerEntry> savedSnapshot;
+            lock (_settings.SavedPeers)
+                savedSnapshot = _settings.SavedPeers.ToList();
+
+            var saved = savedSnapshot.FirstOrDefault(s =>
                 (!string.IsNullOrWhiteSpace(cfg.PeerDeviceName) && s.DeviceName.Equals(cfg.PeerDeviceName, StringComparison.OrdinalIgnoreCase)) ||
                 s.Host.Equals(host, StringComparison.OrdinalIgnoreCase));
             if (saved is not null)
@@ -3447,11 +3531,21 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (string.Equals(Path.GetFullPath(LocalPath), Path.GetFullPath(localPath), StringComparison.OrdinalIgnoreCase) &&
-                !_allLocalEntries.Any(e => e.IsSelected))
+            try
             {
-                LoadLocalDirectory(LocalPath);
+                if (!string.IsNullOrEmpty(LocalPath) && LocalPath != FileShareServer.DrivesVirtualPath &&
+                    !string.IsNullOrEmpty(localPath) &&
+                    string.Equals(
+                        Path.GetFullPath(LocalPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                        Path.GetFullPath(localPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !_allLocalEntries.Any(e => e.IsSelected))
+                {
+                    LoadLocalDirectory(LocalPath);
+                }
             }
+            catch { }
+
             if (IsConnected && !string.IsNullOrEmpty(RemotePath) &&
                 RemotePath.Replace('\\', '/').TrimEnd('/').Equals(remotePath.Replace('\\', '/').TrimEnd('/'), StringComparison.OrdinalIgnoreCase) &&
                 !_allRemoteEntries.Any(e => e.IsSelected))
@@ -3489,7 +3583,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     {
         if (item.Status is not (TransferStatus.Completed or TransferStatus.Failed))
             return;
-        if (!_recordedHistoryIds.Add(item.Id))
+        if (!_recordedHistoryIds.Add($"{item.Id}:{item.Status}"))
             return;
 
         var entry = new TransferHistoryEntry(
@@ -3835,6 +3929,8 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         SavePendingQueueSafe();
+        try { _toastCts?.Cancel(); _toastCts?.Dispose(); _toastCts = null; } catch { }
+        try { _webPortalQrBitmap?.Dispose(); _webPortalQrBitmap = null; } catch { }
         _sleepInhibitor.Dispose();
         await _autoSyncManager.DisposeAsync();
         await _transferManager.DisposeAsync();

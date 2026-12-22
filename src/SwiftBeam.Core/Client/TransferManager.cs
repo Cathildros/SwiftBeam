@@ -626,7 +626,12 @@ public sealed class TransferManager : IAsyncDisposable
                 var target = _target;
                 if (target is null)
                 {
+                    if (!isFinalizeOnly)
+                        item.ReleaseChunkOnFailure(chunkIndex, 0, markReconnecting: false, null);
+                    else
+                        item.AbortFinalizeForRetry(null);
                     item.MarkFailed("No peer target configured.");
+                    ItemUpdated?.Invoke(item);
                     continue;
                 }
 
@@ -738,6 +743,9 @@ public sealed class TransferManager : IAsyncDisposable
             }
             catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException && !ct.IsCancellationRequested)
             {
+                if (item.Status is TransferStatus.Paused or TransferStatus.Cancelled)
+                    throw new OperationCanceledException("Transfer paused or cancelled.");
+
                 int attempt = getAttempt() + 1;
                 setAttempt(attempt);
                 if (attempt > MaxReconnectAttempts)
@@ -749,6 +757,9 @@ public sealed class TransferManager : IAsyncDisposable
 
                 int backoffMs = Math.Min(5000, 500 * (1 << Math.Min(attempt, 4)));
                 await Task.Delay(backoffMs, ct).ConfigureAwait(false);
+
+                if (item.Status is TransferStatus.Paused or TransferStatus.Cancelled)
+                    throw new OperationCanceledException("Transfer paused or cancelled.");
             }
         }
     }

@@ -122,4 +122,17 @@ public sealed class TailscaleDiscoveryTests
         Assert.False(malformed.IsRunning);
         Assert.Equal("ParseError", malformed.BackendState);
     }
+
+    [Theory]
+    [InlineData("docs/readme.txt", true)]
+    [InlineData("sub/dir/file.bin", true)]
+    [InlineData("../escape.txt", false)]
+    [InlineData("sub/../../escape.txt", false)]
+    [InlineData("/etc/passwd", false)]
+    [InlineData("C:/Windows/win.ini", false)]
+    [InlineData("", false)]
+    public void AutoSyncEngine_IsSafeRelativePath_RejectsTraversalAndRootedPaths(string path, bool expected)
+    {
+        Assert.Equal(expected, SwiftBeam.Core.Sync.AutoSyncEngine.IsSafeRelativePath(path));
+    }
 }

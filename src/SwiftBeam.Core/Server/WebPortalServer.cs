@@ -709,7 +709,7 @@ public sealed class WebPortalServer : IAsyncDisposable
     private static async Task StreamFileDownloadAsync(NetworkStream stream, string filePath, string downloadName, string contentType, CancellationToken ct)
     {
         var fi = new FileInfo(filePath);
-        string safeDisp = downloadName.Replace("\"", string.Empty);
+        string safeDisp = downloadName.Replace("\"", string.Empty).Replace("\r", string.Empty).Replace("\n", string.Empty);
         string encodedName = Uri.EscapeDataString(downloadName);
         string header =
             "HTTP/1.1 200 OK\r\n" +

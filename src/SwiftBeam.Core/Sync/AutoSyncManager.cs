@@ -397,11 +397,19 @@ public sealed class AutoSyncManager : IAsyncDisposable
                                 case AutoSyncActionKind.DeleteLocalDir:
                                     MarkSelfModified(action.RelativePath);
                                     if (Directory.Exists(action.LocalFullPath))
-                                        FileShareServer.DeleteFileOrDirectoryRobust(action.LocalFullPath);
+                                    {
+                                        try { Directory.Delete(action.LocalFullPath, recursive: false); }
+                                        catch (IOException) { /* Non-empty directory (e.g. ignored or newly created files) — keep safe */ }
+                                    }
                                     break;
                             }
                         }
                         catch (OperationCanceledException) { throw; }
+                        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or EndOfStreamException && !client.IsConnected)
+                        {
+                            // Transport dropped mid-pass — abort remaining actions instead of spamming failures
+                            throw;
+                        }
                         catch (Exception ex)
                         {
                             failedKeys.Add(action.RelativePath);
@@ -428,7 +436,19 @@ public sealed class AutoSyncManager : IAsyncDisposable
                         nextFiles[fk] = oldRec;
                 }
 
-                var nextDirs = new HashSet<string>(localDirs, StringComparer.OrdinalIgnoreCase);
+                var nextDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string d in localDirs)
+                {
+                    if (!failedKeys.Contains(d))
+                        nextDirs.Add(d);
+                    else if (snapshot.Directories.Contains(d))
+                        nextDirs.Add(d);
+                }
+                foreach (string fk in failedKeys)
+                {
+                    if (snapshot.Directories.Contains(fk))
+                        nextDirs.Add(fk);
+                }
                 var nowUtc = DateTime.UtcNow;
                 snapshot.Files = nextFiles;
                 snapshot.Directories = nextDirs;

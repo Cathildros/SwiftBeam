@@ -217,6 +217,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                       <Button Content="Cancel" Classes="subtle" CornerRadius="8" Padding="12,6" Click="OnFlyoutCancelClick"/>
                       <Button Content="{Binding ConnectButtonText}" Classes="primary" CornerRadius="8" Padding="16,6"
+                              IsEnabled="{Binding !IsConnecting}"
                               Click="OnFlyoutPinConnectClick"/>
                     </StackPanel>
                   </StackPanel>
@@ -234,6 +235,7 @@
                 </StackPanel>
               </Button>
               <Button Content="{Binding ConnectButtonText}" Classes="primary" CornerRadius="7"
+                      IsEnabled="{Binding !IsConnecting}"
                       Padding="11,4" FontSize="11.5" Click="OnSmartConnectClick"/>
             </StackPanel>
           </Border>
@@ -737,7 +739,7 @@
                     </ListBox.ContextMenu>
                     <ListBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:RemoteEntryViewModel">
-                        <Grid ColumnDefinitions="24,22,*,52,108,74" VerticalAlignment="Center" Opacity="{Binding EntryOpacity}">
+                        <Grid ColumnDefinitions="24,22,*,58,108,74" VerticalAlignment="Center" Opacity="{Binding EntryOpacity}">
                           <CheckBox Grid.Column="0" Classes="compact" IsChecked="{Binding IsSelected}" VerticalAlignment="Center"/>
                           <PathIcon Grid.Column="1" Data="{Binding IconData}" Foreground="{Binding IconBrush}"
                                     Width="15" Height="15" HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -994,7 +996,7 @@
                     </ListBox.ContextMenu>
                     <ListBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:RemoteEntryViewModel">
-                        <Grid ColumnDefinitions="24,22,*,52,108,74" VerticalAlignment="Center" Opacity="{Binding EntryOpacity}">
+                        <Grid ColumnDefinitions="24,22,*,58,108,74" VerticalAlignment="Center" Opacity="{Binding EntryOpacity}">
                           <CheckBox Grid.Column="0" Classes="compact" IsChecked="{Binding IsSelected}" VerticalAlignment="Center"/>
                           <PathIcon Grid.Column="1" Data="{Binding IconData}" Foreground="{Binding IconBrush}"
                                     Width="15" Height="15" HorizontalAlignment="Left" VerticalAlignment="Center"/>

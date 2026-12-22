@@ -875,10 +875,8 @@ public partial class MainWindow : Window
     private void OnLinuxSelfInstallClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null) return;
-        var (ok, message) = LinuxInstallerHelper.InstallToLinuxDesktop();
+        var (_, message) = LinuxInstallerHelper.InstallToLinuxDesktop();
         ViewModel.ShowToast(message);
-        if (!ok)
-            ViewModel.SaveSettingsCommand.Execute(null);
     }
 
     private void OnRemoveSavedPeerClick(object? sender, RoutedEventArgs e)
@@ -917,8 +915,12 @@ public partial class MainWindow : Window
     private async void OnCopyTailscaleAddressClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null || Clipboard is null || string.IsNullOrWhiteSpace(ViewModel.TailscaleAddressText)) return;
-        await Clipboard.SetTextAsync(ViewModel.TailscaleAddressText);
-        ViewModel.ShowToast("Tailscale address copied to clipboard");
+        try
+        {
+            await Clipboard.SetTextAsync(ViewModel.TailscaleAddressText);
+            ViewModel.ShowToast("Tailscale address copied to clipboard");
+        }
+        catch { }
     }
 
     private void OnDownloadTailscaleClick(object? sender, RoutedEventArgs e)
@@ -996,6 +998,7 @@ public partial class MainWindow : Window
         {
             _activeColResizeHandle.Classes.Remove("dragging");
             _activeColResizeHandle = null;
+            ViewModel?.SaveColumnWidths();
         }
     }
 
