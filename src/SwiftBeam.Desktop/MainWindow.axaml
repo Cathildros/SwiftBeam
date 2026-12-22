@@ -497,10 +497,10 @@
       <!-- VIEW 1: RustDesk-Style Dual-Pane File Transfer -->
       <Grid x:Name="TransferWorkspaceGrid"
             IsVisible="{Binding IsTransferTabActive}"
-            RowDefinitions="*,6,210">
+            RowDefinitions="*,8,210">
 
           <!-- ROW 0: Dual-Pane Resizable Side-by-Side File Manager (Local Left | Remote Right) -->
-          <Grid Grid.Row="0" ColumnDefinitions="*,8,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,10,*">
             <!-- LEFT PANE: THIS COMPUTER (LOCAL) -->
             <Border Grid.Column="0" MinWidth="340" Classes="card" Padding="10,8">
               <Grid RowDefinitions="Auto,6,Auto,5,Auto,4,Auto,2,*">
@@ -1112,35 +1112,35 @@
                 <!-- Compact qBittorrent-style Transfer Table (Resizable Columns) -->
                 <Grid Grid.Row="2" RowDefinitions="Auto,*">
                   <!-- Resizable Column Header Strip (double-click any divider to reset) -->
-                  <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,3,20,3">
+                  <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,4,20,4">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
-                      <Grid Grid.Column="0" Width="{Binding TransferColDirWidth}">
-                        <TextBlock Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <Thumb Classes="col-resize" Tag="Dir" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      <Grid Grid.Column="0" Width="{Binding TransferColDirWidth}" ClipToBounds="False">
+                        <TextBlock Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Border Classes="col-resize" Tag="T:Dir" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                       </Grid>
-                      <Grid Grid.Column="1" MinWidth="100">
-                        <TextBlock Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="6,0,8,0"/>
-                        <Thumb Classes="col-resize" Tag="Name" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      <Grid Grid.Column="1" MinWidth="100" ClipToBounds="False">
+                        <TextBlock Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="8,0,8,0"/>
+                        <Border Classes="col-resize" Tag="T:Name" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                       </Grid>
-                      <Grid Grid.Column="2" Width="{Binding TransferColSizeWidth}">
+                      <Grid Grid.Column="2" Width="{Binding TransferColSizeWidth}" ClipToBounds="False">
                         <TextBlock Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Thumb Classes="col-resize" Tag="Size" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                        <Border Classes="col-resize" Tag="T:Size" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                       </Grid>
-                      <Grid Grid.Column="3" Width="{Binding TransferColProgressWidth}">
+                      <Grid Grid.Column="3" Width="{Binding TransferColProgressWidth}" ClipToBounds="False">
                         <TextBlock Text="Progress" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <Thumb Classes="col-resize" Tag="Progress" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                        <Border Classes="col-resize" Tag="T:Progress" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                       </Grid>
-                      <Grid Grid.Column="4" Width="{Binding TransferColStatusWidth}">
+                      <Grid Grid.Column="4" Width="{Binding TransferColStatusWidth}" ClipToBounds="False">
                         <TextBlock Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="8,0,8,0"/>
-                        <Thumb Classes="col-resize" Tag="Status" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                        <Border Classes="col-resize" Tag="T:Status" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                       </Grid>
-                      <Grid Grid.Column="5" Width="{Binding TransferColSpeedWidth}">
+                      <Grid Grid.Column="5" Width="{Binding TransferColSpeedWidth}" ClipToBounds="False">
                         <TextBlock Text="Speed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Thumb Classes="col-resize" Tag="Speed" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                        <Border Classes="col-resize" Tag="T:Speed" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                       </Grid>
-                      <Grid Grid.Column="6" Width="{Binding TransferColEtaWidth}">
+                      <Grid Grid.Column="6" Width="{Binding TransferColEtaWidth}" ClipToBounds="False">
                         <TextBlock Text="ETA" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Thumb Classes="col-resize" Tag="Eta" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                        <Border Classes="col-resize" Tag="T:Eta" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                       </Grid>
                       <Grid Grid.Column="7" Width="{Binding TransferColActionsWidth}">
                         <TextBlock Text="Actions" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center"/>
@@ -1328,35 +1328,35 @@
             </Grid>
 
             <Grid Grid.Row="2" RowDefinitions="Auto,*">
-              <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,3,20,3">
+              <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,4,20,4">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
-                  <Grid Grid.Column="0" Width="{Binding HistoryColDirWidth}">
+                  <Grid Grid.Column="0" Width="{Binding HistoryColDirWidth}" ClipToBounds="False">
                     <TextBlock Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                    <Thumb Classes="col-resize" Tag="Dir" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                    <Border Classes="col-resize" Tag="H:Dir" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                   </Grid>
-                  <Grid Grid.Column="1" MinWidth="100">
-                    <TextBlock Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="6,0,8,0"/>
-                    <Thumb Classes="col-resize" Tag="Name" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  <Grid Grid.Column="1" MinWidth="100" ClipToBounds="False">
+                    <TextBlock Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="8,0,8,0"/>
+                    <Border Classes="col-resize" Tag="H:Name" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                   </Grid>
-                  <Grid Grid.Column="2" Width="{Binding HistoryColPeerWidth}">
+                  <Grid Grid.Column="2" Width="{Binding HistoryColPeerWidth}" ClipToBounds="False">
                     <TextBlock Text="Peer" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="4,0,8,0"/>
-                    <Thumb Classes="col-resize" Tag="Peer" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                    <Border Classes="col-resize" Tag="H:Peer" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                   </Grid>
-                  <Grid Grid.Column="3" Width="{Binding HistoryColStatusWidth}">
+                  <Grid Grid.Column="3" Width="{Binding HistoryColStatusWidth}" ClipToBounds="False">
                     <TextBlock Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="4,0,8,0"/>
-                    <Thumb Classes="col-resize" Tag="Status" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                    <Border Classes="col-resize" Tag="H:Status" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                   </Grid>
-                  <Grid Grid.Column="4" Width="{Binding HistoryColSizeWidth}">
+                  <Grid Grid.Column="4" Width="{Binding HistoryColSizeWidth}" ClipToBounds="False">
                     <TextBlock Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <Thumb Classes="col-resize" Tag="Size" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                    <Border Classes="col-resize" Tag="H:Size" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                   </Grid>
-                  <Grid Grid.Column="5" Width="{Binding HistoryColAvgWidth}">
+                  <Grid Grid.Column="5" Width="{Binding HistoryColAvgWidth}" ClipToBounds="False">
                     <TextBlock Text="Avg" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <Thumb Classes="col-resize" Tag="Avg" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                    <Border Classes="col-resize" Tag="H:Avg" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                   </Grid>
-                  <Grid Grid.Column="6" Width="{Binding HistoryColTimeWidth}">
+                  <Grid Grid.Column="6" Width="{Binding HistoryColTimeWidth}" ClipToBounds="False">
                     <TextBlock Text="Completed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="4,0,8,0"/>
-                    <Thumb Classes="col-resize" Tag="Time" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                    <Border Classes="col-resize" Tag="H:Time" PointerPressed="OnColResizePressed" PointerMoved="OnColResizeMoved" PointerReleased="OnColResizeReleased" PointerCaptureLost="OnColResizeCaptureLost" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"><Border/></Border>
                   </Grid>
                   <Grid Grid.Column="7" Width="{Binding HistoryColActWidth}"/>
                 </Grid>

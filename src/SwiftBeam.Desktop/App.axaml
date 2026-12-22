@@ -314,29 +314,31 @@
     <Style Selector="GridSplitter.swift-splitter:pointerover">
       <Setter Property="Background" Value="#557C3AED"/>
     </Style>
-    <!-- Draggable Table Column Resize Divider -->
-    <Style Selector="Thumb.col-resize">
-      <Setter Property="Width" Value="7"/>
+    <!-- Smooth Draggable Table Column Resize Divider (14px hit zone straddling border) -->
+    <Style Selector="Border.col-resize">
+      <Setter Property="Width" Value="14"/>
+      <Setter Property="Margin" Value="0,0,-7,0"/>
+      <Setter Property="ZIndex" Value="10"/>
       <Setter Property="Cursor" Value="SizeWestEast"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="VerticalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalAlignment" Value="Right"/>
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Background="Transparent" Padding="3,1">
-            <Border Width="1" Background="#263349" CornerRadius="1"/>
-          </Border>
-        </ControlTemplate>
-      </Setter>
+      <Setter Property="Padding" Value="6,1"/>
     </Style>
-    <Style Selector="Thumb.col-resize:pointerover">
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Background="Transparent" Padding="2,0">
-            <Border Width="2" Background="#8B5CF6" CornerRadius="1"/>
-          </Border>
-        </ControlTemplate>
-      </Setter>
+    <Style Selector="Border.col-resize > Border">
+      <Setter Property="Width" Value="1"/>
+      <Setter Property="Background" Value="#263349"/>
+      <Setter Property="CornerRadius" Value="1"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.col-resize:pointerover > Border">
+      <Setter Property="Width" Value="2"/>
+      <Setter Property="Background" Value="#8B5CF6"/>
+    </Style>
+    <Style Selector="Border.col-resize.dragging > Border">
+      <Setter Property="Width" Value="2"/>
+      <Setter Property="Background" Value="#A78BFA"/>
     </Style>
   </Application.Styles>
 </Application>

@@ -260,36 +260,47 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public double HistoryColTimeWidth { get => _historyColTimeWidth; set => SetProperty(ref _historyColTimeWidth, Math.Clamp(value, 80, 220)); }
     public double HistoryColActWidth { get => _historyColActWidth; set => SetProperty(ref _historyColActWidth, Math.Clamp(value, 44, 120)); }
 
-    public void ResizeTransferColumn(string handle, double dx)
+    public (double Left, double Right) GetTransferColumnPair(string handle) => handle switch
+    {
+        "Dir" => (TransferColDirWidth, 0),
+        "Name" => (0, TransferColSizeWidth),
+        "Size" => (TransferColSizeWidth, TransferColProgressWidth),
+        "Progress" => (TransferColProgressWidth, TransferColStatusWidth),
+        "Status" => (TransferColStatusWidth, TransferColSpeedWidth),
+        "Speed" => (TransferColSpeedWidth, TransferColEtaWidth),
+        "Eta" => (TransferColEtaWidth, TransferColActionsWidth),
+        _ => (0, 0)
+    };
+
+    public void ApplyTransferColumnResize(string handle, double startLeft, double startRight, double totalDx)
     {
         switch (handle)
         {
-            case "Dir": TransferColDirWidth += dx; break;
-            case "Name": TransferColSizeWidth -= dx; break;
+            case "Dir":
+                TransferColDirWidth = startLeft + totalDx;
+                break;
+            case "Name":
+                TransferColSizeWidth = startRight - totalDx;
+                break;
             case "Size":
-                double prevSize = TransferColSizeWidth;
-                TransferColSizeWidth += dx;
-                TransferColProgressWidth -= (TransferColSizeWidth - prevSize);
+                ApplyPairResize(startLeft, startRight, totalDx, 54, 180, 72, 420,
+                    v => TransferColSizeWidth = v, v => TransferColProgressWidth = v);
                 break;
             case "Progress":
-                double prevProg = TransferColProgressWidth;
-                TransferColProgressWidth += dx;
-                TransferColStatusWidth -= (TransferColProgressWidth - prevProg);
+                ApplyPairResize(startLeft, startRight, totalDx, 72, 420, 64, 280,
+                    v => TransferColProgressWidth = v, v => TransferColStatusWidth = v);
                 break;
             case "Status":
-                double prevStatus = TransferColStatusWidth;
-                TransferColStatusWidth += dx;
-                TransferColSpeedWidth -= (TransferColStatusWidth - prevStatus);
+                ApplyPairResize(startLeft, startRight, totalDx, 64, 280, 56, 180,
+                    v => TransferColStatusWidth = v, v => TransferColSpeedWidth = v);
                 break;
             case "Speed":
-                double prevSpeed = TransferColSpeedWidth;
-                TransferColSpeedWidth += dx;
-                TransferColEtaWidth -= (TransferColSpeedWidth - prevSpeed);
+                ApplyPairResize(startLeft, startRight, totalDx, 56, 180, 44, 150,
+                    v => TransferColSpeedWidth = v, v => TransferColEtaWidth = v);
                 break;
             case "Eta":
-                double prevEta = TransferColEtaWidth;
-                TransferColEtaWidth += dx;
-                TransferColActionsWidth -= (TransferColEtaWidth - prevEta);
+                ApplyPairResize(startLeft, startRight, totalDx, 44, 150, 76, 240,
+                    v => TransferColEtaWidth = v, v => TransferColActionsWidth = v);
                 break;
         }
     }
@@ -305,38 +316,67 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         TransferColActionsWidth = 132;
     }
 
-    public void ResizeHistoryColumn(string handle, double dx)
+    public (double Left, double Right) GetHistoryColumnPair(string handle) => handle switch
+    {
+        "Dir" => (HistoryColDirWidth, 0),
+        "Name" => (0, HistoryColPeerWidth),
+        "Peer" => (HistoryColPeerWidth, HistoryColStatusWidth),
+        "Status" => (HistoryColStatusWidth, HistoryColSizeWidth),
+        "Size" => (HistoryColSizeWidth, HistoryColAvgWidth),
+        "Avg" => (HistoryColAvgWidth, HistoryColTimeWidth),
+        "Time" => (HistoryColTimeWidth, HistoryColActWidth),
+        _ => (0, 0)
+    };
+
+    public void ApplyHistoryColumnResize(string handle, double startLeft, double startRight, double totalDx)
     {
         switch (handle)
         {
-            case "Dir": HistoryColDirWidth += dx; break;
-            case "Name": HistoryColPeerWidth -= dx; break;
+            case "Dir":
+                HistoryColDirWidth = startLeft + totalDx;
+                break;
+            case "Name":
+                HistoryColPeerWidth = startRight - totalDx;
+                break;
             case "Peer":
-                double prevPeer = HistoryColPeerWidth;
-                HistoryColPeerWidth += dx;
-                HistoryColStatusWidth -= (HistoryColPeerWidth - prevPeer);
+                ApplyPairResize(startLeft, startRight, totalDx, 60, 260, 56, 180,
+                    v => HistoryColPeerWidth = v, v => HistoryColStatusWidth = v);
                 break;
             case "Status":
-                double prevStatus = HistoryColStatusWidth;
-                HistoryColStatusWidth += dx;
-                HistoryColSizeWidth -= (HistoryColStatusWidth - prevStatus);
+                ApplyPairResize(startLeft, startRight, totalDx, 56, 180, 54, 160,
+                    v => HistoryColStatusWidth = v, v => HistoryColSizeWidth = v);
                 break;
             case "Size":
-                double prevSize = HistoryColSizeWidth;
-                HistoryColSizeWidth += dx;
-                HistoryColAvgWidth -= (HistoryColSizeWidth - prevSize);
+                ApplyPairResize(startLeft, startRight, totalDx, 54, 160, 54, 160,
+                    v => HistoryColSizeWidth = v, v => HistoryColAvgWidth = v);
                 break;
             case "Avg":
-                double prevAvg = HistoryColAvgWidth;
-                HistoryColAvgWidth += dx;
-                HistoryColTimeWidth -= (HistoryColAvgWidth - prevAvg);
+                ApplyPairResize(startLeft, startRight, totalDx, 54, 160, 80, 220,
+                    v => HistoryColAvgWidth = v, v => HistoryColTimeWidth = v);
                 break;
             case "Time":
-                double prevTime = HistoryColTimeWidth;
-                HistoryColTimeWidth += dx;
-                HistoryColActWidth -= (HistoryColTimeWidth - prevTime);
+                ApplyPairResize(startLeft, startRight, totalDx, 80, 220, 44, 120,
+                    v => HistoryColTimeWidth = v, v => HistoryColActWidth = v);
                 break;
         }
+    }
+
+    private static void ApplyPairResize(
+        double startLeft,
+        double startRight,
+        double totalDx,
+        double leftMin,
+        double leftMax,
+        double rightMin,
+        double rightMax,
+        Action<double> setLeft,
+        Action<double> setRight)
+    {
+        double minDx = Math.Max(leftMin - startLeft, startRight - rightMax);
+        double maxDx = Math.Min(leftMax - startLeft, startRight - rightMin);
+        double clampedDx = Math.Clamp(totalDx, minDx, maxDx);
+        setLeft(startLeft + clampedDx);
+        setRight(startRight - clampedDx);
     }
 
     public void ResetHistoryColumns()

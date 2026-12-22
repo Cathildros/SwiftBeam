@@ -933,25 +933,81 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnTransferColDragDelta(object? sender, VectorEventArgs e)
+    private Border? _activeColResizeHandle;
+    private bool _colResizeIsHistory;
+    private string _colResizeKey = string.Empty;
+    private double _colResizeStartX;
+    private double _colResizeStartLeft;
+    private double _colResizeStartRight;
+
+    private void OnColResizePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ViewModel is not null && sender is Avalonia.Controls.Primitives.Thumb { Tag: string handle })
-            ViewModel.ResizeTransferColumn(handle, e.Vector.X);
+        if (ViewModel is null || sender is not Border { Tag: string tag } handle) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+
+        bool isHistory = tag.StartsWith("H:", StringComparison.Ordinal);
+        string key = tag.Length > 2 ? tag[2..] : tag;
+        var (left, right) = isHistory
+            ? ViewModel.GetHistoryColumnPair(key)
+            : ViewModel.GetTransferColumnPair(key);
+
+        _activeColResizeHandle = handle;
+        _colResizeIsHistory = isHistory;
+        _colResizeKey = key;
+        _colResizeStartX = e.GetPosition(this).X;
+        _colResizeStartLeft = left;
+        _colResizeStartRight = right;
+
+        handle.Classes.Add("dragging");
+        e.Pointer.Capture(handle);
+        e.Handled = true;
+    }
+
+    private void OnColResizeMoved(object? sender, PointerEventArgs e)
+    {
+        if (ViewModel is null || _activeColResizeHandle is null || !ReferenceEquals(sender, _activeColResizeHandle))
+            return;
+
+        double totalDx = e.GetPosition(this).X - _colResizeStartX;
+        if (_colResizeIsHistory)
+            ViewModel.ApplyHistoryColumnResize(_colResizeKey, _colResizeStartLeft, _colResizeStartRight, totalDx);
+        else
+            ViewModel.ApplyTransferColumnResize(_colResizeKey, _colResizeStartLeft, _colResizeStartRight, totalDx);
+
+        e.Handled = true;
+    }
+
+    private void OnColResizeReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_activeColResizeHandle is null) return;
+        e.Pointer.Capture(null);
+        EndColResize();
+        e.Handled = true;
+    }
+
+    private void OnColResizeCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        EndColResize();
+    }
+
+    private void EndColResize()
+    {
+        if (_activeColResizeHandle is not null)
+        {
+            _activeColResizeHandle.Classes.Remove("dragging");
+            _activeColResizeHandle = null;
+        }
     }
 
     private void OnTransferColDoubleTapped(object? sender, TappedEventArgs e)
     {
+        EndColResize();
         ViewModel?.ResetTransferColumns();
-    }
-
-    private void OnHistoryColDragDelta(object? sender, VectorEventArgs e)
-    {
-        if (ViewModel is not null && sender is Avalonia.Controls.Primitives.Thumb { Tag: string handle })
-            ViewModel.ResizeHistoryColumn(handle, e.Vector.X);
     }
 
     private void OnHistoryColDoubleTapped(object? sender, TappedEventArgs e)
     {
+        EndColResize();
         ViewModel?.ResetHistoryColumns();
     }
 
