@@ -21,7 +21,12 @@
                     ToolTip.Tip="{Binding DeviceName}">
           <Image Source="avares://SwiftBeam/Assets/SwiftBeam.png" Width="28" Height="28" VerticalAlignment="Center"/>
           <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="SwiftBeam" FontSize="14.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Text="SwiftBeam" FontSize="14.5" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+              <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="5" Padding="5,1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding AppVersionText}" FontFamily="Consolas, Monospace" FontSize="10" FontWeight="SemiBold" Foreground="#A78BFA"/>
+              </Border>
+            </StackPanel>
             <TextBlock Text="{Binding PrimaryAddressText}" FontSize="10" Foreground="#64748B"/>
           </StackPanel>
         </StackPanel>
