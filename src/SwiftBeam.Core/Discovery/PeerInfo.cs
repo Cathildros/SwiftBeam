@@ -11,6 +11,7 @@ public sealed record PeerEndpoint(
         LinkKind.DirectCable => "Direct Cable",
         LinkKind.Wired => "Wired",
         LinkKind.WiFi => "Wi-Fi",
+        LinkKind.Tailscale => "Tailscale",
         _ => "LAN"
     };
 
@@ -62,4 +63,8 @@ public sealed class PeerInfo
     public PeerEndpoint? BestEndpoint => OrderedEndpoints.FirstOrDefault();
 
     public bool HasDirectCable => _endpoints.Values.Any(e => e.LinkKind == LinkKind.DirectCable);
+
+    public bool HasTailscale => _endpoints.Values.Any(e => e.LinkKind == LinkKind.Tailscale);
+
+    public bool IsTailscaleBest => BestEndpoint?.LinkKind == LinkKind.Tailscale;
 }

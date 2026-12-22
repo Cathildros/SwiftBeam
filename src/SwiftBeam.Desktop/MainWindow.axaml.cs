@@ -914,6 +914,25 @@ public partial class MainWindow : Window
         await Clipboard.SetTextAsync(ViewModel.InstallerWindowsOneLiner);
     }
 
+    private async void OnCopyTailscaleAddressClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || Clipboard is null || string.IsNullOrWhiteSpace(ViewModel.TailscaleAddressText)) return;
+        await Clipboard.SetTextAsync(ViewModel.TailscaleAddressText);
+        ViewModel.ShowToast("Tailscale address copied to clipboard");
+    }
+
+    private void OnDownloadTailscaleClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://tailscale.com/download") { UseShellExecute = true });
+        }
+        catch
+        {
+            ViewModel?.ShowToast("Open https://tailscale.com/download in your browser");
+        }
+    }
+
     private async void OnPickInstallerBinariesClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null) return;

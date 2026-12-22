@@ -9,7 +9,8 @@ public enum LinkKind
     DirectCable = 0, // Link-local (169.254.x.x or fe80:: on Ethernet/USB)
     Wired = 1,       // Standard wired Ethernet LAN
     WiFi = 2,        // Wireless 802.11
-    Other = 3        // VPN, bridge, unknown
+    Tailscale = 3,   // Tailscale mesh VPN (100.64.0.0/10)
+    Other = 4        // Other VPN, bridge, unknown
 }
 
 public sealed record LocalInterfaceAddress(
@@ -37,6 +38,7 @@ public sealed record LocalInterfaceAddress(
         LinkKind.DirectCable => "Direct Cable",
         LinkKind.Wired => "Wired",
         LinkKind.WiFi => "Wi-Fi",
+        LinkKind.Tailscale => "Tailscale",
         _ => "Network"
     };
 
@@ -58,8 +60,12 @@ public static class NetworkInfo
                 if (nic.OperationalStatus != OperationalStatus.Up)
                     continue;
 
-                if (nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+                if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
                     continue;
+
+                bool isTunnel = nic.NetworkInterfaceType == NetworkInterfaceType.Tunnel;
+                bool isTailscaleNic = IsTailscaleInterface(nic.Name, nic.Description);
+                bool isMeshVpnNic = isTailscaleNic || LooksLikeMeshVpnAdapter(nic.Name, nic.Description);
 
                 // Skip common virtual hypervisor/docker adapters when better adapters exist, or tag as Other
                 bool looksVirtual = LooksLikeVirtualAdapter(nic.Name, nic.Description);
@@ -87,9 +93,17 @@ public static class NetworkInfo
 
                     if (ip.AddressFamily == AddressFamily.InterNetwork)
                     {
+                        bool isTailscaleIp = isTailscaleNic || IsTailscaleIPv4(ip);
+
+                        // Skip noisy OS pseudo-tunnels (Teredo, 6to4, IPHTTPS) unless they are Tailscale/VPN tunnels
+                        if (isTunnel && !isTailscaleIp && !isMeshVpnNic)
+                            continue;
+
                         bool isLinkLocalV4 = IsIPv4LinkLocal(ip);
-                        LinkKind kind = ResolveLinkKind(isWired, isWifi, looksVirtual, isLinkLocalV4);
-                        IPAddress? broadcast = ComputeDirectedBroadcast(ip, uni.IPv4Mask);
+                        LinkKind kind = isTailscaleIp
+                            ? LinkKind.Tailscale
+                            : ResolveLinkKind(isWired, isWifi, looksVirtual, isLinkLocalV4);
+                        IPAddress? broadcast = isTailscaleIp ? null : ComputeDirectedBroadcast(ip, uni.IPv4Mask);
 
                         results.Add(new LocalInterfaceAddress(
                             nic.Name,
@@ -100,7 +114,7 @@ public static class NetworkInfo
                             kind,
                             nic.Speed));
                     }
-                    else if (ip.AddressFamily == AddressFamily.InterNetworkV6 && ip.IsIPv6LinkLocal)
+                    else if (ip.AddressFamily == AddressFamily.InterNetworkV6 && ip.IsIPv6LinkLocal && !isTunnel)
                     {
                         LinkKind kind = ResolveLinkKind(isWired, isWifi, looksVirtual, isLinkLocal: true);
                         results.Add(new LocalInterfaceAddress(
@@ -134,6 +148,32 @@ public static class NetworkInfo
         return bytes[0] == 169 && bytes[1] == 254;
     }
 
+    /// <summary>
+    /// Returns true if the IPv4 address is in Tailscale's CGNAT range (100.64.0.0/10: 100.64.0.0 - 100.127.255.255).
+    /// </summary>
+    public static bool IsTailscaleIPv4(IPAddress ip)
+    {
+        if (ip.IsIPv4MappedToIPv6)
+            ip = ip.MapToIPv4();
+        if (ip.AddressFamily != AddressFamily.InterNetwork) return false;
+        byte[] bytes = ip.GetAddressBytes();
+        return bytes[0] == 100 && (bytes[1] & 0xC0) == 64;
+    }
+
+    public static bool IsTailscaleInterface(string name, string desc)
+    {
+        string combined = $"{name} {desc}";
+        return combined.Contains("Tailscale", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool LooksLikeMeshVpnAdapter(string name, string desc)
+    {
+        string combined = $"{name} {desc}";
+        return combined.Contains("Tailscale", StringComparison.OrdinalIgnoreCase) ||
+               combined.Contains("ZeroTier", StringComparison.OrdinalIgnoreCase) ||
+               combined.Contains("WireGuard", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static LinkKind ClassifyRemoteAddress(IPAddress remoteIp, IReadOnlyList<LocalInterfaceAddress> localAddresses)
     {
         if (remoteIp.IsIPv4MappedToIPv6)
@@ -143,6 +183,9 @@ public static class NetworkInfo
         {
             if (IsIPv4LinkLocal(remoteIp))
                 return LinkKind.DirectCable;
+
+            if (IsTailscaleIPv4(remoteIp))
+                return LinkKind.Tailscale;
 
             // Match subnet against local interfaces to tell Wi-Fi vs Wired!
             byte[] remoteBytes = remoteIp.GetAddressBytes();

@@ -48,6 +48,8 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     private static readonly IBrush ServerOnlineBrush = SolidColorBrush.Parse("#10B981");
     private static readonly IBrush ServerOfflineBrush = SolidColorBrush.Parse("#64748B");
+    private static readonly IBrush TailscaleWarnBrush = SolidColorBrush.Parse("#F59E0B");
+    private static readonly IBrush TailscaleOnlineBrush = SolidColorBrush.Parse("#38BDF8");
     private static readonly IBrush NavActiveBg = SolidColorBrush.Parse("#8B5CF6");
     private static readonly IBrush NavInactiveBg = Brushes.Transparent;
     private static readonly IBrush NavActiveFg = Brushes.White;
@@ -68,6 +70,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private int _activeIncomingClients;
     private string _totalServedText = "0 B";
     private string _primaryAddressText = "Detecting network...";
+    private TailscaleStatusSnapshot _tailscaleStatus = TailscaleStatusSnapshot.NotInstalled;
 
     private PeerItemViewModel? _selectedPeer;
     private SavedPeerEntry? _selectedSavedPeer;
@@ -540,6 +543,57 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     {
         get => _primaryAddressText;
         private set => SetProperty(ref _primaryAddressText, value);
+    }
+
+    // --- Remote Access (Tailscale) properties ---
+    public bool IsTailscaleInstalled => _tailscaleStatus.IsInstalled;
+    public bool IsTailscaleRunning => _tailscaleStatus.IsRunning;
+    public bool ShowInstallTailscaleButton => !_tailscaleStatus.IsInstalled;
+    public bool HasTailscaleAddress => _tailscaleStatus.IsRunning && !string.IsNullOrWhiteSpace(_tailscaleStatus.SelfIp);
+    public string TailscaleAddressText
+    {
+        get
+        {
+            if (!_tailscaleStatus.IsRunning || string.IsNullOrWhiteSpace(_tailscaleStatus.SelfIp))
+                return string.Empty;
+            int port = _server.ListeningPort > 0 ? _server.ListeningPort : _settings.ListenPort;
+            return $"{_tailscaleStatus.SelfIp}:{port}";
+        }
+    }
+
+    public IBrush TailscaleStatusDotBrush => _tailscaleStatus.IsRunning
+        ? TailscaleOnlineBrush
+        : (_tailscaleStatus.IsInstalled ? TailscaleWarnBrush : ServerOfflineBrush);
+
+    public string TailscaleStatusTitle => _tailscaleStatus.IsRunning
+        ? "Tailscale Connected (Remote Ready)"
+        : (_tailscaleStatus.IsInstalled
+            ? $"Tailscale {_tailscaleStatus.BackendState}"
+            : "Remote Access Over the Internet (Tailscale)");
+
+    public string TailscaleStatusDetail
+    {
+        get
+        {
+            if (_tailscaleStatus.IsRunning && !string.IsNullOrWhiteSpace(_tailscaleStatus.SelfIp))
+            {
+                int onlineCount = _tailscaleStatus.OnlinePeers.Count;
+                string peerText = onlineCount == 1
+                    ? "1 online Tailscale device detected"
+                    : $"{onlineCount} online Tailscale devices detected";
+                string tailnet = !string.IsNullOrWhiteSpace(_tailscaleStatus.TailnetName)
+                    ? $" ({_tailscaleStatus.TailnetName})"
+                    : string.Empty;
+                return $"{peerText}{tailnet} — SwiftBeam PCs on your Tailscale appear automatically in Connect.";
+            }
+
+            if (_tailscaleStatus.IsInstalled)
+            {
+                return "Tailscale is installed on this PC, but not currently connected. Open Tailscale and sign in to enable 1-click remote transfers.";
+            }
+
+            return "Install Tailscale (free) on both computers to transfer files anywhere over the internet with 1-click discovery — no router port forwarding needed.";
+        }
     }
 
     public string CertFingerprint => _server.CertFingerprint;
@@ -1354,6 +1408,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public AsyncRelayCommand ToggleInstallerServerCommand { get; }
     public RelayCommand RegeneratePinCommand { get; }
     public RelayCommand RefreshInterfacesCommand { get; }
+    public AsyncRelayCommand RefreshTailscaleCommand { get; }
     public AsyncRelayCommand ScanPeersCommand { get; }
     public AsyncRelayCommand ConnectCommand { get; }
     public AsyncRelayCommand DisconnectCommand { get; }
@@ -1465,6 +1520,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             () => (_settings.DeviceName, _server.ListeningPort, _settings.RequirePin, _settings.AllowUnencryptedConnections, _server.IsRunning));
         _discovery.Log += AppendLog;
         _discovery.PeersChanged += OnPeersChanged;
+        _discovery.TailscaleStatusChanged += OnTailscaleStatusChanged;
 
         _transferManager.MaxConcurrency = _settings.ParallelWorkers;
         _transferManager.ChunkSizeBytes = _settings.ChunkSizeMb * 1024 * 1024;
@@ -1534,6 +1590,12 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             AppendLog($"Generated new pairing PIN: {HostPinFormatted}");
         });
         RefreshInterfacesCommand = new RelayCommand(RefreshLocalInterfaces);
+        RefreshTailscaleCommand = new AsyncRelayCommand(async () =>
+        {
+            TailscaleDiscoveryService.ResetExecutableCache();
+            RefreshLocalInterfaces();
+            await _discovery.SendProbeNowAsync();
+        });
         ScanPeersCommand = new AsyncRelayCommand(() => _discovery.SendProbeNowAsync());
         ConnectCommand = new AsyncRelayCommand(async () => await TryConnectAsync());
         DisconnectCommand = new AsyncRelayCommand(DisconnectPeerAsync);
@@ -2042,13 +2104,32 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             foreach (var v4 in ipv4Addrs)
                 InstallerUrls.Add($"http://{v4.Address}:{httpPort}  ({v4.LinkBadge} • {v4.InterfaceName})");
 
-            var bestV4 = ipv4Addrs.FirstOrDefault();
+            var bestV4 = ipv4Addrs.FirstOrDefault(a => a.LinkKind != LinkKind.Tailscale) ?? ipv4Addrs.FirstOrDefault();
             InstallerUrl = bestV4 is not null ? $"http://{bestV4.Address}:{httpPort}" : $"http://localhost:{httpPort}";
 
             int portalPort = _webPortal.IsRunning ? _webPortal.ListeningPort : WebPortalServer.DefaultHttpPort;
             WebPortalUrl = bestV4 is not null ? $"http://{bestV4.Address}:{portalPort}" : $"http://localhost:{portalPort}";
             if (IsWebPortalRunning)
                 RegenerateQrBitmap();
+
+            OnPropertyChanged(nameof(TailscaleAddressText));
+        });
+    }
+
+    private void OnTailscaleStatusChanged(TailscaleStatusSnapshot snapshot)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            _tailscaleStatus = snapshot;
+            OnPropertyChanged(nameof(IsTailscaleInstalled));
+            OnPropertyChanged(nameof(IsTailscaleRunning));
+            OnPropertyChanged(nameof(ShowInstallTailscaleButton));
+            OnPropertyChanged(nameof(HasTailscaleAddress));
+            OnPropertyChanged(nameof(TailscaleAddressText));
+            OnPropertyChanged(nameof(TailscaleStatusDotBrush));
+            OnPropertyChanged(nameof(TailscaleStatusTitle));
+            OnPropertyChanged(nameof(TailscaleStatusDetail));
+            RefreshLocalInterfaces();
         });
     }
 

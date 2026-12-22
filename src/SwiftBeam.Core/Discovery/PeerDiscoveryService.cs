@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using SwiftBeam.Core.Protocol;
 
 namespace SwiftBeam.Core.Discovery;
 
@@ -38,8 +39,11 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
     private Socket? _ipv6Listener;
     private CancellationTokenSource? _cts;
     private readonly List<Task> _tasks = [];
+    private TailscaleStatusSnapshot _latestTailscaleStatus = TailscaleStatusSnapshot.NotInstalled;
 
+    public TailscaleStatusSnapshot LatestTailscaleStatus => _latestTailscaleStatus;
     public event Action<IReadOnlyList<PeerInfo>>? PeersChanged;
+    public event Action<TailscaleStatusSnapshot>? TailscaleStatusChanged;
     public event Action<string>? Log;
 
     public PeerDiscoveryService(
@@ -73,12 +77,14 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
         StartIPv6MulticastListener(_cts.Token);
 
         _tasks.Add(Task.Run(() => BroadcastLoopAsync(_cts.Token)));
+        _tasks.Add(Task.Run(() => TailscalePollLoopAsync(_cts.Token)));
         _tasks.Add(Task.Run(() => PruneLoopAsync(_cts.Token)));
     }
 
-    public Task SendProbeNowAsync()
+    public async Task SendProbeNowAsync()
     {
-        return BroadcastPacketAsync("PROBE", CancellationToken.None);
+        await BroadcastPacketAsync("PROBE", CancellationToken.None).ConfigureAwait(false);
+        await ProbeTailscalePeersOnceAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private void StartIPv4Listener(CancellationToken ct)
@@ -167,7 +173,11 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
 
                 if (beacon.Kind == "PROBE")
                 {
-                    _ = BroadcastPacketAsync("HELLO", ct);
+                    _ = SendUnicastPacketAsync("HELLO", remoteEp.Address, ct);
+                    if (!NetworkInfo.IsTailscaleIPv4(remoteEp.Address))
+                    {
+                        _ = BroadcastPacketAsync("HELLO", ct);
+                    }
                 }
 
                 if (beacon.TransferPort > 0)
@@ -202,6 +212,14 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
         bool changed = false;
         lock (_peersLock)
         {
+            // Remove any TCP-fallback placeholder for this same Tailscale IP now that we have the real beacon
+            string fallbackId = $"ts-{host}";
+            if (!string.Equals(beacon.ServerId, fallbackId, StringComparison.OrdinalIgnoreCase) &&
+                _peers.Remove(fallbackId))
+            {
+                changed = true;
+            }
+
             if (!_peers.TryGetValue(beacon.ServerId, out var peer))
             {
                 peer = new PeerInfo(
@@ -282,8 +300,10 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
         byte[] payload = JsonSerializer.SerializeToUtf8Bytes(beacon, JsonOptions);
         var activeAddresses = NetworkInfo.GetActiveAddresses();
 
-        // 1. Send IPv4 broadcasts bound to EACH active IPv4 interface (ensures direct Ethernet cable + Wi-Fi both receive beacons)
-        foreach (var addr in activeAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork))
+        // 1. Send IPv4 broadcasts bound to EACH active non-Tailscale IPv4 interface
+        foreach (var addr in activeAddresses.Where(a =>
+                     a.Address.AddressFamily == AddressFamily.InterNetwork &&
+                     a.LinkKind != LinkKind.Tailscale))
         {
             try
             {
@@ -327,9 +347,209 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
         }
     }
 
+    private async Task SendUnicastPacketAsync(string kind, IPAddress targetIp, CancellationToken ct)
+    {
+        try
+        {
+            if (targetIp.IsIPv4MappedToIPv6)
+                targetIp = targetIp.MapToIPv4();
+
+            var state = _stateProvider();
+            var beacon = new DiscoveryBeacon(
+                BeaconMagic,
+                kind,
+                _localServerId,
+                state.DeviceName,
+                GetOsLabel(),
+                state.IsServerRunning ? state.TransferPort : 0,
+                state.RequiresPin,
+                state.AllowUnencrypted);
+
+            byte[] payload = JsonSerializer.SerializeToUtf8Bytes(beacon, JsonOptions);
+            using var sender = new Socket(targetIp.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+            await sender.SendToAsync(payload, SocketFlags.None, new IPEndPoint(targetIp, _discoveryPort), ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Best-effort unicast reply/probe
+        }
+    }
+
+    private async Task TailscalePollLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(800, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await ProbeTailscalePeersOnceAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch
+            {
+                // Ignore transient Tailscale CLI/network errors
+            }
+
+            try
+            {
+                await Task.Delay(10_000, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task ProbeTailscalePeersOnceAsync(CancellationToken ct)
+    {
+        var snapshot = await TailscaleDiscoveryService.GetStatusAsync(ct).ConfigureAwait(false);
+        var prev = _latestTailscaleStatus;
+        _latestTailscaleStatus = snapshot;
+
+        if (prev.IsInstalled != snapshot.IsInstalled ||
+            prev.IsRunning != snapshot.IsRunning ||
+            prev.BackendState != snapshot.BackendState ||
+            prev.SelfIp != snapshot.SelfIp ||
+            prev.OnlinePeers.Count != snapshot.OnlinePeers.Count)
+        {
+            TailscaleStatusChanged?.Invoke(snapshot);
+        }
+
+        if (!snapshot.IsRunning || snapshot.OnlinePeers.Count == 0)
+            return;
+
+        // 1. Send fast unicast UDP PROBEs to every online Tailscale peer (full SwiftBeam v1.7+ metadata exchange)
+        var udpTasks = new List<Task>(snapshot.OnlinePeers.Count);
+        foreach (var tsPeer in snapshot.OnlinePeers)
+        {
+            if (IPAddress.TryParse(tsPeer.IPv4Address, out var ip))
+            {
+                udpTasks.Add(SendUnicastPacketAsync("PROBE", ip, ct));
+            }
+        }
+        await Task.WhenAll(udpTasks).ConfigureAwait(false);
+
+        // Give UDP HELLO replies a brief moment to arrive before TCP fallback check
+        try { await Task.Delay(350, ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) { return; }
+
+        // 2. Lightweight TCP fallback on default transfer port (45890) so remote peers running older SwiftBeam (e.g. v1.6.2)
+        //    or filtering UDP 45891 still appear automatically in the Connect dropdown!
+        using var sem = new SemaphoreSlim(8);
+        var tcpTasks = new List<Task>();
+
+        foreach (var tsPeer in snapshot.OnlinePeers)
+        {
+            if (HasRealBeaconForHost(tsPeer.IPv4Address))
+                continue;
+
+            tcpTasks.Add(Task.Run(async () =>
+            {
+                await sem.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    int port = ProtocolConstants.DefaultTransferPort;
+                    if (await IsTcpPortOpenAsync(tsPeer.IPv4Address, port, ct).ConfigureAwait(false))
+                    {
+                        RegisterTailscaleFallbackPeer(tsPeer, port);
+                    }
+                }
+                finally
+                {
+                    sem.Release();
+                }
+            }, ct));
+        }
+
+        if (tcpTasks.Count > 0)
+        {
+            await Task.WhenAll(tcpTasks).ConfigureAwait(false);
+        }
+    }
+
+    private bool HasRealBeaconForHost(string host)
+    {
+        string fallbackId = $"ts-{host}";
+        lock (_peersLock)
+        {
+            return _peers.Values.Any(p =>
+                !string.Equals(p.ServerId, fallbackId, StringComparison.OrdinalIgnoreCase) &&
+                p.OrderedEndpoints.Any(e => e.Host.Equals(host, StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+
+    private void RegisterTailscaleFallbackPeer(TailscalePeerRecord tsPeer, int port)
+    {
+        string fallbackId = $"ts-{tsPeer.IPv4Address}";
+        bool changed = false;
+
+        lock (_peersLock)
+        {
+            // If a real UDP beacon arrived in the meantime, skip the fallback
+            if (_peers.Values.Any(p =>
+                    !string.Equals(p.ServerId, fallbackId, StringComparison.OrdinalIgnoreCase) &&
+                    p.OrderedEndpoints.Any(e => e.Host.Equals(tsPeer.IPv4Address, StringComparison.OrdinalIgnoreCase))))
+            {
+                return;
+            }
+
+            if (!_peers.TryGetValue(fallbackId, out var peer))
+            {
+                peer = new PeerInfo(
+                    fallbackId,
+                    tsPeer.HostName,
+                    tsPeer.OsPlatform,
+                    port,
+                    requiresPin: true,
+                    allowUnencrypted: false);
+                _peers[fallbackId] = peer;
+                changed = true;
+            }
+            else if (peer.DeviceName != tsPeer.HostName)
+            {
+                peer.DeviceName = tsPeer.HostName;
+                changed = true;
+            }
+
+            peer.UpsertEndpoint(tsPeer.IPv4Address, port, LinkKind.Tailscale);
+        }
+
+        if (changed)
+            PeersChanged?.Invoke(GetPeersSnapshot());
+    }
+
+    private static async Task<bool> IsTcpPortOpenAsync(string host, int port, CancellationToken ct)
+    {
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(1200));
+            using var client = new TcpClient();
+            await client.ConnectAsync(host, port, timeoutCts.Token).ConfigureAwait(false);
+            return client.Connected;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private async Task PruneLoopAsync(CancellationToken ct)
     {
-        var maxAge = TimeSpan.FromSeconds(12);
+        var lanMaxAge = TimeSpan.FromSeconds(12);
+        var tailscaleMaxAge = TimeSpan.FromSeconds(28);
         while (!ct.IsCancellationRequested)
         {
             try
@@ -342,14 +562,16 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
             }
 
             bool removedAny = false;
-            var cutoff = DateTime.UtcNow - maxAge;
 
             lock (_peersLock)
             {
                 foreach (var peer in _peers.Values)
+                {
+                    var maxAge = peer.HasTailscale ? tailscaleMaxAge : lanMaxAge;
                     peer.PruneEndpoints(maxAge);
+                }
 
-                var staleIds = _peers.Where(kv => kv.Value.LastSeenUtc < cutoff || kv.Value.BestEndpoint is null)
+                var staleIds = _peers.Where(kv => kv.Value.BestEndpoint is null)
                     .Select(kv => kv.Key)
                     .ToList();
 

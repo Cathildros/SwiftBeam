@@ -60,12 +60,12 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="Connect to a computer" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                       <Button Grid.Column="1" Content="Scan" Classes="subtle" CornerRadius="7" Padding="9,3" FontSize="11"
-                              Command="{Binding ScanPeersCommand}" ToolTip.Tip="Re-scan Wi-Fi, Wired LAN, and Direct Cable"/>
+                              Command="{Binding ScanPeersCommand}" ToolTip.Tip="Re-scan Wi-Fi, Wired LAN, Direct Cable, and Tailscale"/>
                     </Grid>
 
                     <StackPanel Spacing="4">
-                      <TextBlock Text="NEARBY COMPUTERS" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
-                      <TextBlock Text="Scanning Wi-Fi, LAN &amp; Direct Cable..."
+                      <TextBlock Text="NEARBY &amp; REMOTE COMPUTERS" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                      <TextBlock Text="Scanning Wi-Fi, LAN, Direct Cable &amp; Tailscale..."
                                  IsVisible="{Binding HasNoDiscoveredPeers}"
                                  FontSize="11.5" Foreground="#64748B" Margin="2,2,0,2"/>
                       <ItemsControl ItemsSource="{Binding DiscoveredPeers}">
@@ -83,8 +83,8 @@
                                   </StackPanel>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,0,0">
-                                  <Border Background="#064E3B" CornerRadius="5" Padding="6,2" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding LinkBadge}" FontSize="10" FontWeight="SemiBold" Foreground="#34D399"/>
+                                  <Border Background="{Binding LinkBadgeBg}" CornerRadius="5" Padding="6,2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding LinkBadge}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding LinkBadgeFg}"/>
                                   </Border>
                                   <TextBlock Text="{Binding StatusBadge}" FontSize="10.5" FontWeight="SemiBold"
                                              Foreground="{Binding StatusBadgeBrush}" VerticalAlignment="Center"/>
@@ -1489,6 +1489,34 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
+
+                <!-- Remote Access Over the Internet (Tailscale) -->
+                <Border Background="#0B1120" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,4,0,0">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <Ellipse Width="9" Height="9" Fill="{Binding TailscaleStatusDotBrush}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding TailscaleStatusTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#38BDF8"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding TailscaleStatusDetail}" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <Button Content="Get Tailscale (Free)" Classes="primary" CornerRadius="8" Padding="10,4" FontSize="11"
+                                IsVisible="{Binding ShowInstallTailscaleButton}" Click="OnDownloadTailscaleClick"/>
+                        <Button Content="Scan Tailscale" Classes="subtle" CornerRadius="8" Padding="10,4" FontSize="11"
+                                Command="{Binding RefreshTailscaleCommand}"/>
+                      </StackPanel>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasTailscaleAddress}">
+                      <Border Grid.Column="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="7" Padding="9,5">
+                        <SelectableTextBlock Text="{Binding TailscaleAddressText}" FontFamily="Consolas, Monospace" FontSize="12" Foreground="#38BDF8"/>
+                      </Border>
+                      <Button Grid.Column="1" Content="Copy Address" Classes="subtle" CornerRadius="7" Padding="10,5" FontSize="11"
+                              Margin="8,0,0,0" Click="OnCopyTailscaleAddressClick"/>
+                    </Grid>
+                  </StackPanel>
+                </Border>
 
                 <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                   <TextBlock Text="Active Network Interfaces on This Computer" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center"/>

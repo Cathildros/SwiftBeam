@@ -103,6 +103,10 @@ public sealed class PeerItemViewModel : ObservableObject
     private static readonly IBrush BrushSaved = SolidColorBrush.Parse("#FBBF24");
     private static readonly IBrush BrushPin = SolidColorBrush.Parse("#94A3B8");
     private static readonly IBrush BrushOpen = SolidColorBrush.Parse("#34D399");
+    private static readonly IBrush BrushLanBadgeBg = SolidColorBrush.Parse("#064E3B");
+    private static readonly IBrush BrushLanBadgeFg = SolidColorBrush.Parse("#34D399");
+    private static readonly IBrush BrushTailscaleBadgeBg = SolidColorBrush.Parse("#0C4A6E");
+    private static readonly IBrush BrushTailscaleBadgeFg = SolidColorBrush.Parse("#38BDF8");
 
     private bool _isSaved;
 
@@ -112,6 +116,9 @@ public sealed class PeerItemViewModel : ObservableObject
     public string OsPlatform => Model.OsPlatform;
     public string PrimaryEndpointLabel => Model.BestEndpoint?.DisplayLabel ?? "Unknown";
     public string LinkBadge => Model.BestEndpoint?.LinkBadge ?? "LAN";
+    public bool IsTailscaleBest => Model.IsTailscaleBest;
+    public IBrush LinkBadgeBg => IsTailscaleBest ? BrushTailscaleBadgeBg : BrushLanBadgeBg;
+    public IBrush LinkBadgeFg => IsTailscaleBest ? BrushTailscaleBadgeFg : BrushLanBadgeFg;
     public bool IsDirectCable => Model.HasDirectCable;
     public bool RequiresPin => Model.RequiresPin;
     public string PinBadge => Model.RequiresPin ? "PIN" : "Open";
