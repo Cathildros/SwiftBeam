@@ -933,6 +933,28 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnTransferColDragDelta(object? sender, VectorEventArgs e)
+    {
+        if (ViewModel is not null && sender is Avalonia.Controls.Primitives.Thumb { Tag: string handle })
+            ViewModel.ResizeTransferColumn(handle, e.Vector.X);
+    }
+
+    private void OnTransferColDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        ViewModel?.ResetTransferColumns();
+    }
+
+    private void OnHistoryColDragDelta(object? sender, VectorEventArgs e)
+    {
+        if (ViewModel is not null && sender is Avalonia.Controls.Primitives.Thumb { Tag: string handle })
+            ViewModel.ResizeHistoryColumn(handle, e.Vector.X);
+    }
+
+    private void OnHistoryColDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        ViewModel?.ResetHistoryColumns();
+    }
+
     private async void OnPickInstallerBinariesClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null) return;

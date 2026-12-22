@@ -4,6 +4,7 @@
         xmlns:disc="using:SwiftBeam.Core.Discovery"
         xmlns:cfg="using:SwiftBeam.Core.Settings"
         xmlns:ctrl="using:SwiftBeam.Desktop.Controls"
+        x:Name="RootWindow"
         x:Class="SwiftBeam.Desktop.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="SwiftBeam — Fast Cross-Platform File Transfer"
@@ -1108,19 +1109,42 @@
                   </StackPanel>
                 </Grid>
 
-                <!-- Compact qBittorrent-style Transfer Table -->
+                <!-- Compact qBittorrent-style Transfer Table (Resizable Columns) -->
                 <Grid Grid.Row="2" RowDefinitions="Auto,*">
-                  <!-- Aligned Column Header Strip -->
-                  <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,4,20,4">
-                    <Grid ColumnDefinitions="50,*,78,162,118,80,54,126">
-                      <TextBlock Grid.Column="0" Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                      <TextBlock Grid.Column="1" Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" Margin="6,0"/>
-                      <TextBlock Grid.Column="2" Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                      <TextBlock Grid.Column="3" Text="Progress" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Center"/>
-                      <TextBlock Grid.Column="4" Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" Margin="8,0,4,0"/>
-                      <TextBlock Grid.Column="5" Text="Speed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,6,0"/>
-                      <TextBlock Grid.Column="6" Text="ETA" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                      <TextBlock Grid.Column="7" Text="Actions" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                  <!-- Resizable Column Header Strip (double-click any divider to reset) -->
+                  <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,3,20,3">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
+                      <Grid Grid.Column="0" Width="{Binding TransferColDirWidth}">
+                        <TextBlock Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <Thumb Classes="col-resize" Tag="Dir" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      </Grid>
+                      <Grid Grid.Column="1" MinWidth="100">
+                        <TextBlock Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="6,0,8,0"/>
+                        <Thumb Classes="col-resize" Tag="Name" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      </Grid>
+                      <Grid Grid.Column="2" Width="{Binding TransferColSizeWidth}">
+                        <TextBlock Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Thumb Classes="col-resize" Tag="Size" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      </Grid>
+                      <Grid Grid.Column="3" Width="{Binding TransferColProgressWidth}">
+                        <TextBlock Text="Progress" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <Thumb Classes="col-resize" Tag="Progress" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      </Grid>
+                      <Grid Grid.Column="4" Width="{Binding TransferColStatusWidth}">
+                        <TextBlock Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="8,0,8,0"/>
+                        <Thumb Classes="col-resize" Tag="Status" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      </Grid>
+                      <Grid Grid.Column="5" Width="{Binding TransferColSpeedWidth}">
+                        <TextBlock Text="Speed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Thumb Classes="col-resize" Tag="Speed" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      </Grid>
+                      <Grid Grid.Column="6" Width="{Binding TransferColEtaWidth}">
+                        <TextBlock Text="ETA" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Thumb Classes="col-resize" Tag="Eta" DragDelta="OnTransferColDragDelta" DoubleTapped="OnTransferColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                      </Grid>
+                      <Grid Grid.Column="7" Width="{Binding TransferColActionsWidth}">
+                        <TextBlock Text="Actions" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
                     </Grid>
                   </Border>
 
@@ -1133,54 +1157,62 @@
                       <DataTemplate x:DataType="vm:TransferItemViewModel">
                         <Border BorderBrush="#162033" BorderThickness="0,0,0,1" Padding="8,2,8,2" MinHeight="24"
                                 Background="Transparent" ToolTip.Tip="{Binding ToolTipText}">
-                          <Grid ColumnDefinitions="50,*,78,162,118,80,54,126" VerticalAlignment="Center">
-                            <TextBlock Grid.Column="0" Text="{Binding DirectionShort}" FontSize="10.5" FontWeight="Bold"
+                          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+                            <TextBlock Grid.Column="0" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).TransferColDirWidth}"
+                                       Text="{Binding DirectionShort}" FontSize="10.5" FontWeight="Bold"
                                        Foreground="{Binding DirectionBrush}" VerticalAlignment="Center"/>
 
-                            <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="11.5"
+                            <TextBlock Grid.Column="1" MinWidth="100" Text="{Binding FileName}" FontSize="11.5"
                                        FontWeight="{Binding NameWeight}" Foreground="{Binding NameBrush}"
                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0"/>
 
-                            <TextBlock Grid.Column="2" Text="{Binding CompactSizeText}" FontSize="11" Foreground="#CBD5E1"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Grid.Column="2" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).TransferColSizeWidth}"
+                                       Text="{Binding CompactSizeText}" FontSize="11" Foreground="#CBD5E1"
+                                       TextAlignment="Right" VerticalAlignment="Center" Padding="0,0,10,0"/>
 
                             <!-- Inline qBittorrent Progress Bar with Centered % -->
-                            <Grid Grid.Column="3" Height="15" VerticalAlignment="Center" Margin="2,0">
+                            <Grid Grid.Column="3" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).TransferColProgressWidth}"
+                                  Height="15" VerticalAlignment="Center">
                               <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
-                                           MinWidth="0"
+                                           MinWidth="0" Margin="3,0,6,0"
                                            Foreground="{Binding ProgressBarBrush}" Background="#1A2234"
                                            Height="15" CornerRadius="3" VerticalAlignment="Stretch"/>
                               <TextBlock Text="{Binding ProgressText}" FontSize="9.5" FontWeight="Bold"
                                          Foreground="#F8FAFC" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Grid>
 
-                            <TextBlock Grid.Column="4" Text="{Binding StatusShortText}" FontSize="11" FontWeight="Medium"
+                            <TextBlock Grid.Column="4" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).TransferColStatusWidth}"
+                                       Text="{Binding StatusShortText}" FontSize="11" FontWeight="Medium"
                                        Foreground="{Binding StatusBrush}" TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" Margin="8,0,4,0"/>
+                                       VerticalAlignment="Center" Padding="8,0,6,0"/>
 
-                            <TextBlock Grid.Column="5" Text="{Binding SpeedDisplayText}" FontSize="11"
-                                       Foreground="{Binding SpeedBrush}" HorizontalAlignment="Right"
-                                       VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Grid.Column="5" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).TransferColSpeedWidth}"
+                                       Text="{Binding SpeedDisplayText}" FontSize="11"
+                                       Foreground="{Binding SpeedBrush}" TextAlignment="Right"
+                                       VerticalAlignment="Center" Padding="0,0,10,0"/>
 
-                            <TextBlock Grid.Column="6" Text="{Binding EtaText}" FontSize="11" Foreground="#94A3B8"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Grid.Column="6" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).TransferColEtaWidth}"
+                                       Text="{Binding EtaText}" FontSize="11" Foreground="#94A3B8"
+                                       TextAlignment="Right" VerticalAlignment="Center" Padding="0,0,10,0"/>
 
-                            <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="3"
-                                        HorizontalAlignment="Right" VerticalAlignment="Center">
-                              <Button Content="Open" Classes="row-act"
-                                      IsVisible="{Binding CanOpenFolder}" Click="OnOpenTransferFolderClick"
-                                      ToolTip.Tip="Reveal file in folder"/>
-                              <Button Content="↑ Top" Classes="row-act"
-                                      IsVisible="{Binding CanMoveToTop}" Command="{Binding MoveToTopCommand}"
-                                      ToolTip.Tip="Prioritize to top of queue"/>
-                              <Button Content="Pause" Classes="row-act"
-                                      IsVisible="{Binding CanPause}" Command="{Binding PauseCommand}"/>
-                              <Button Content="Resume" Classes="row-act-primary"
-                                      IsVisible="{Binding CanResume}" Command="{Binding ResumeCommand}"/>
-                              <Button Content="✕" Classes="row-act" Foreground="#FCA5A5"
-                                      IsVisible="{Binding CanCancel}" Command="{Binding CancelCommand}"
-                                      ToolTip.Tip="Cancel transfer"/>
-                            </StackPanel>
+                            <Grid Grid.Column="7" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).TransferColActionsWidth}">
+                              <StackPanel Orientation="Horizontal" Spacing="3"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button Content="Open" Classes="row-act"
+                                        IsVisible="{Binding CanOpenFolder}" Click="OnOpenTransferFolderClick"
+                                        ToolTip.Tip="Reveal file in folder"/>
+                                <Button Content="↑ Top" Classes="row-act"
+                                        IsVisible="{Binding CanMoveToTop}" Command="{Binding MoveToTopCommand}"
+                                        ToolTip.Tip="Prioritize to top of queue"/>
+                                <Button Content="Pause" Classes="row-act"
+                                        IsVisible="{Binding CanPause}" Command="{Binding PauseCommand}"/>
+                                <Button Content="Resume" Classes="row-act-primary"
+                                        IsVisible="{Binding CanResume}" Command="{Binding ResumeCommand}"/>
+                                <Button Content="✕" Classes="row-act" Foreground="#FCA5A5"
+                                        IsVisible="{Binding CanCancel}" Command="{Binding CancelCommand}"
+                                        ToolTip.Tip="Cancel transfer"/>
+                              </StackPanel>
+                            </Grid>
                           </Grid>
                         </Border>
                       </DataTemplate>
@@ -1296,16 +1328,37 @@
             </Grid>
 
             <Grid Grid.Row="2" RowDefinitions="Auto,*">
-              <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,4,20,4">
-                <Grid ColumnDefinitions="56,*,105,82,78,78,128,48">
-                  <TextBlock Grid.Column="0" Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                  <TextBlock Grid.Column="1" Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" Margin="6,0"/>
-                  <TextBlock Grid.Column="2" Text="Peer" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                  <TextBlock Grid.Column="3" Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                  <TextBlock Grid.Column="4" Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                  <TextBlock Grid.Column="5" Text="Avg" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                  <TextBlock Grid.Column="6" Text="Completed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                  <TextBlock Grid.Column="7" Text="" FontSize="10.5"/>
+              <Border Grid.Row="0" Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1,1,1,1" CornerRadius="6,6,0,0" Padding="8,3,20,3">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
+                  <Grid Grid.Column="0" Width="{Binding HistoryColDirWidth}">
+                    <TextBlock Text="Dir" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                    <Thumb Classes="col-resize" Tag="Dir" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  </Grid>
+                  <Grid Grid.Column="1" MinWidth="100">
+                    <TextBlock Text="Name" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="6,0,8,0"/>
+                    <Thumb Classes="col-resize" Tag="Name" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  </Grid>
+                  <Grid Grid.Column="2" Width="{Binding HistoryColPeerWidth}">
+                    <TextBlock Text="Peer" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                    <Thumb Classes="col-resize" Tag="Peer" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  </Grid>
+                  <Grid Grid.Column="3" Width="{Binding HistoryColStatusWidth}">
+                    <TextBlock Text="Status" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                    <Thumb Classes="col-resize" Tag="Status" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  </Grid>
+                  <Grid Grid.Column="4" Width="{Binding HistoryColSizeWidth}">
+                    <TextBlock Text="Size" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Thumb Classes="col-resize" Tag="Size" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  </Grid>
+                  <Grid Grid.Column="5" Width="{Binding HistoryColAvgWidth}">
+                    <TextBlock Text="Avg" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Thumb Classes="col-resize" Tag="Avg" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  </Grid>
+                  <Grid Grid.Column="6" Width="{Binding HistoryColTimeWidth}">
+                    <TextBlock Text="Completed" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                    <Thumb Classes="col-resize" Tag="Time" DragDelta="OnHistoryColDragDelta" DoubleTapped="OnHistoryColDoubleTapped" ToolTip.Tip="Drag to resize • Double-click to reset"/>
+                  </Grid>
+                  <Grid Grid.Column="7" Width="{Binding HistoryColActWidth}"/>
                 </Grid>
               </Border>
               <ListBox Grid.Row="1"
@@ -1315,16 +1368,24 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:TransferHistoryItemViewModel">
                     <Border BorderBrush="#162033" BorderThickness="0,0,0,1" Padding="8,2" MinHeight="24" Background="Transparent">
-                      <Grid ColumnDefinitions="56,*,105,82,78,78,128,48" VerticalAlignment="Center">
-                        <TextBlock Grid.Column="0" Text="{Binding DirectionBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding DirectionBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="11.5" Foreground="#F1F5F9" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="{Binding PeerName}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="3" Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="4" Text="{Binding SizeText}" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Grid.Column="5" Text="{Binding AvgSpeedText}" FontSize="11" Foreground="#34D399" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Grid.Column="6" Text="{Binding TimestampText}" FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center"/>
-                        <Button Grid.Column="7" Content="Open" Classes="row-act" HorizontalAlignment="Right"
-                                IsVisible="{Binding CanOpenFolder}" Click="OnOpenHistoryFolderClick"/>
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+                        <TextBlock Grid.Column="0" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).HistoryColDirWidth}"
+                                   Text="{Binding DirectionBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding DirectionBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" MinWidth="100" Text="{Binding FileName}" FontSize="11.5" Foreground="#F1F5F9" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).HistoryColPeerWidth}"
+                                   Text="{Binding PeerName}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" Padding="4,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).HistoryColStatusWidth}"
+                                   Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusBrush}" Padding="4,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).HistoryColSizeWidth}"
+                                   Text="{Binding SizeText}" FontSize="11" Foreground="#CBD5E1" TextAlignment="Right" VerticalAlignment="Center" Padding="0,0,10,0"/>
+                        <TextBlock Grid.Column="5" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).HistoryColAvgWidth}"
+                                   Text="{Binding AvgSpeedText}" FontSize="11" Foreground="#34D399" TextAlignment="Right" VerticalAlignment="Center" Padding="0,0,10,0"/>
+                        <TextBlock Grid.Column="6" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).HistoryColTimeWidth}"
+                                   Text="{Binding TimestampText}" FontSize="10.5" Foreground="#64748B" Padding="4,0,6,0" VerticalAlignment="Center"/>
+                        <Grid Grid.Column="7" Width="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).HistoryColActWidth}">
+                          <Button Content="Open" Classes="row-act" HorizontalAlignment="Right"
+                                  IsVisible="{Binding CanOpenFolder}" Click="OnOpenHistoryFolderClick"/>
+                        </Grid>
                       </Grid>
                     </Border>
                   </DataTemplate>

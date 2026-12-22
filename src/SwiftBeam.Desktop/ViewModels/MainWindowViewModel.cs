@@ -123,6 +123,23 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private int _postTransferActionIndex;
     private string _historySearchFilter = string.Empty;
 
+    // Resizable Transfer Queue & History column widths (pixels; Name column is flexible *)
+    private double _transferColDirWidth = 50;
+    private double _transferColSizeWidth = 82;
+    private double _transferColProgressWidth = 162;
+    private double _transferColStatusWidth = 122;
+    private double _transferColSpeedWidth = 84;
+    private double _transferColEtaWidth = 58;
+    private double _transferColActionsWidth = 132;
+
+    private double _historyColDirWidth = 56;
+    private double _historyColPeerWidth = 108;
+    private double _historyColStatusWidth = 84;
+    private double _historyColSizeWidth = 80;
+    private double _historyColAvgWidth = 80;
+    private double _historyColTimeWidth = 130;
+    private double _historyColActWidth = 52;
+
     // Telemetry & Completion Toast
     private double _overallProgressPercent;
     private string _overallProgressText = "Ready — select files on either side to Send or Pull in parallel";
@@ -225,6 +242,113 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     public bool IsTransferPanelCollapsed => !IsTransferPanelExpanded;
     public string TransferCollapseButtonText => IsTransferPanelExpanded ? "▾ Hide Queue" : "▴ Show Queue";
+
+    // --- Resizable Transfer Queue & History Column Widths ---
+    public double TransferColDirWidth { get => _transferColDirWidth; set => SetProperty(ref _transferColDirWidth, Math.Clamp(value, 36, 120)); }
+    public double TransferColSizeWidth { get => _transferColSizeWidth; set => SetProperty(ref _transferColSizeWidth, Math.Clamp(value, 54, 180)); }
+    public double TransferColProgressWidth { get => _transferColProgressWidth; set => SetProperty(ref _transferColProgressWidth, Math.Clamp(value, 72, 420)); }
+    public double TransferColStatusWidth { get => _transferColStatusWidth; set => SetProperty(ref _transferColStatusWidth, Math.Clamp(value, 64, 280)); }
+    public double TransferColSpeedWidth { get => _transferColSpeedWidth; set => SetProperty(ref _transferColSpeedWidth, Math.Clamp(value, 56, 180)); }
+    public double TransferColEtaWidth { get => _transferColEtaWidth; set => SetProperty(ref _transferColEtaWidth, Math.Clamp(value, 44, 150)); }
+    public double TransferColActionsWidth { get => _transferColActionsWidth; set => SetProperty(ref _transferColActionsWidth, Math.Clamp(value, 76, 240)); }
+
+    public double HistoryColDirWidth { get => _historyColDirWidth; set => SetProperty(ref _historyColDirWidth, Math.Clamp(value, 40, 120)); }
+    public double HistoryColPeerWidth { get => _historyColPeerWidth; set => SetProperty(ref _historyColPeerWidth, Math.Clamp(value, 60, 260)); }
+    public double HistoryColStatusWidth { get => _historyColStatusWidth; set => SetProperty(ref _historyColStatusWidth, Math.Clamp(value, 56, 180)); }
+    public double HistoryColSizeWidth { get => _historyColSizeWidth; set => SetProperty(ref _historyColSizeWidth, Math.Clamp(value, 54, 160)); }
+    public double HistoryColAvgWidth { get => _historyColAvgWidth; set => SetProperty(ref _historyColAvgWidth, Math.Clamp(value, 54, 160)); }
+    public double HistoryColTimeWidth { get => _historyColTimeWidth; set => SetProperty(ref _historyColTimeWidth, Math.Clamp(value, 80, 220)); }
+    public double HistoryColActWidth { get => _historyColActWidth; set => SetProperty(ref _historyColActWidth, Math.Clamp(value, 44, 120)); }
+
+    public void ResizeTransferColumn(string handle, double dx)
+    {
+        switch (handle)
+        {
+            case "Dir": TransferColDirWidth += dx; break;
+            case "Name": TransferColSizeWidth -= dx; break;
+            case "Size":
+                double prevSize = TransferColSizeWidth;
+                TransferColSizeWidth += dx;
+                TransferColProgressWidth -= (TransferColSizeWidth - prevSize);
+                break;
+            case "Progress":
+                double prevProg = TransferColProgressWidth;
+                TransferColProgressWidth += dx;
+                TransferColStatusWidth -= (TransferColProgressWidth - prevProg);
+                break;
+            case "Status":
+                double prevStatus = TransferColStatusWidth;
+                TransferColStatusWidth += dx;
+                TransferColSpeedWidth -= (TransferColStatusWidth - prevStatus);
+                break;
+            case "Speed":
+                double prevSpeed = TransferColSpeedWidth;
+                TransferColSpeedWidth += dx;
+                TransferColEtaWidth -= (TransferColSpeedWidth - prevSpeed);
+                break;
+            case "Eta":
+                double prevEta = TransferColEtaWidth;
+                TransferColEtaWidth += dx;
+                TransferColActionsWidth -= (TransferColEtaWidth - prevEta);
+                break;
+        }
+    }
+
+    public void ResetTransferColumns()
+    {
+        TransferColDirWidth = 50;
+        TransferColSizeWidth = 82;
+        TransferColProgressWidth = 162;
+        TransferColStatusWidth = 122;
+        TransferColSpeedWidth = 84;
+        TransferColEtaWidth = 58;
+        TransferColActionsWidth = 132;
+    }
+
+    public void ResizeHistoryColumn(string handle, double dx)
+    {
+        switch (handle)
+        {
+            case "Dir": HistoryColDirWidth += dx; break;
+            case "Name": HistoryColPeerWidth -= dx; break;
+            case "Peer":
+                double prevPeer = HistoryColPeerWidth;
+                HistoryColPeerWidth += dx;
+                HistoryColStatusWidth -= (HistoryColPeerWidth - prevPeer);
+                break;
+            case "Status":
+                double prevStatus = HistoryColStatusWidth;
+                HistoryColStatusWidth += dx;
+                HistoryColSizeWidth -= (HistoryColStatusWidth - prevStatus);
+                break;
+            case "Size":
+                double prevSize = HistoryColSizeWidth;
+                HistoryColSizeWidth += dx;
+                HistoryColAvgWidth -= (HistoryColSizeWidth - prevSize);
+                break;
+            case "Avg":
+                double prevAvg = HistoryColAvgWidth;
+                HistoryColAvgWidth += dx;
+                HistoryColTimeWidth -= (HistoryColAvgWidth - prevAvg);
+                break;
+            case "Time":
+                double prevTime = HistoryColTimeWidth;
+                HistoryColTimeWidth += dx;
+                HistoryColActWidth -= (HistoryColTimeWidth - prevTime);
+                break;
+        }
+    }
+
+    public void ResetHistoryColumns()
+    {
+        HistoryColDirWidth = 56;
+        HistoryColPeerWidth = 108;
+        HistoryColStatusWidth = 84;
+        HistoryColSizeWidth = 80;
+        HistoryColAvgWidth = 80;
+        HistoryColTimeWidth = 130;
+        HistoryColActWidth = 52;
+    }
 
     // --- Host / Settings properties ---
     public string DeviceName
