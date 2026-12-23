@@ -580,9 +580,7 @@ public sealed class FileShareServer : IAsyncDisposable
 
         try
         {
-            tcpClient.NoDelay = true;
-            tcpClient.SendBufferSize = ProtocolConstants.SocketBufferBytes;
-            tcpClient.ReceiveBufferSize = ProtocolConstants.SocketBufferBytes;
+            FrameProtocol.ConfigureTransferSocket(tcpClient.Client);
 
             using var rawStream = tcpClient.GetStream();
 

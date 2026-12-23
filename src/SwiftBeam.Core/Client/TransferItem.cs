@@ -292,6 +292,24 @@ public sealed class TransferItem : IDisposable
         }
     }
 
+    internal SafeFileHandle GetOrOpenSourceReadHandle()
+    {
+        lock (_sync)
+        {
+            if (_partHandle is not null && !_partHandle.IsClosed && !_partHandle.IsInvalid)
+                return _partHandle;
+
+            _partHandle = File.OpenHandle(
+                LocalDestinationPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+            return _partHandle;
+        }
+    }
+
     internal void ReportChunkBytesProgress(long deltaBytes)
     {
         lock (_sync)

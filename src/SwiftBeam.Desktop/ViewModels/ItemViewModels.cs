@@ -115,7 +115,9 @@ public sealed class PeerItemViewModel : ObservableObject
     public string DeviceName => Model.DeviceName;
     public string OsPlatform => Model.OsPlatform;
     public string PrimaryEndpointLabel => Model.BestEndpoint?.DisplayLabel ?? "Unknown";
-    public string LinkBadge => Model.BestEndpoint?.LinkBadge ?? "LAN";
+    public string LinkBadge => IsTailscaleBest && !string.IsNullOrWhiteSpace(Model.TailscaleRouteLabel) && Model.TailscaleRouteLabel != "Tailscale"
+        ? $"Tailscale • {Model.TailscaleRouteLabel}"
+        : (Model.BestEndpoint?.LinkBadge ?? "LAN");
     public bool IsTailscaleBest => Model.IsTailscaleBest;
     public IBrush LinkBadgeBg => IsTailscaleBest ? BrushTailscaleBadgeBg : BrushLanBadgeBg;
     public IBrush LinkBadgeFg => IsTailscaleBest ? BrushTailscaleBadgeFg : BrushLanBadgeFg;

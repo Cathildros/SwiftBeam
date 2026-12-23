@@ -68,7 +68,9 @@ public sealed class TailscaleDiscoveryTests
               "OS": "windows",
               "TailscaleIPs": ["100.101.10.1", "fd7a:115c:a1e0::1"],
               "Online": true,
-              "Active": true
+              "Active": true,
+              "CurAddr": "203.0.113.5:41641",
+              "Relay": "phx"
             },
             "nodekey:bbb": {
               "ID": "102",
@@ -86,7 +88,9 @@ public sealed class TailscaleDiscoveryTests
               "OS": "android",
               "TailscaleIPs": ["100.101.10.5"],
               "Online": true,
-              "Active": false
+              "Active": false,
+              "CurAddr": "",
+              "Relay": "dfw"
             }
           }
         }
@@ -104,8 +108,12 @@ public sealed class TailscaleDiscoveryTests
         Assert.Equal("home-desktop", snapshot.OnlinePeers[0].HostName);
         Assert.Equal("Windows", snapshot.OnlinePeers[0].OsPlatform);
         Assert.Equal("100.101.10.1", snapshot.OnlinePeers[0].IPv4Address);
+        Assert.True(snapshot.OnlinePeers[0].IsDirect);
+        Assert.Equal("Direct", snapshot.OnlinePeers[0].RouteLabel);
         Assert.Equal("pixel-phone", snapshot.OnlinePeers[1].HostName);
         Assert.Equal("Android", snapshot.OnlinePeers[1].OsPlatform);
+        Assert.False(snapshot.OnlinePeers[1].IsDirect);
+        Assert.Equal("Relay (dfw)", snapshot.OnlinePeers[1].RouteLabel);
     }
 
     [Fact]

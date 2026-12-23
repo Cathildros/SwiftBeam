@@ -13,7 +13,14 @@ public sealed record TailscalePeerRecord(
     string OsPlatform,
     string IPv4Address,
     bool Online,
-    bool Active);
+    bool Active,
+    bool IsDirect = false,
+    string? RelayRegion = null)
+{
+    public string RouteLabel => IsDirect
+        ? "Direct"
+        : (!string.IsNullOrWhiteSpace(RelayRegion) ? $"Relay ({RelayRegion})" : "Tailscale");
+}
 
 public sealed record TailscaleStatusSnapshot(
     bool IsInstalled,
@@ -243,6 +250,9 @@ public static class TailscaleDiscoveryService
                     string dnsName = (TryGetString(prop.Value, "DNSName") ?? string.Empty).TrimEnd('.');
                     string os = NormalizeOsName(TryGetString(prop.Value, "OS"));
                     bool active = TryGetBool(prop.Value, "Active");
+                    string? curAddr = TryGetString(prop.Value, "CurAddr");
+                    string? relay = TryGetString(prop.Value, "Relay");
+                    bool isDirect = !string.IsNullOrWhiteSpace(curAddr);
                     string id = TryGetString(prop.Value, "ID") ?? prop.Name;
 
                     peers.Add(new TailscalePeerRecord(
@@ -252,7 +262,9 @@ public static class TailscaleDiscoveryService
                         OsPlatform: os,
                         IPv4Address: ipv4,
                         Online: online,
-                        Active: active));
+                        Active: active,
+                        IsDirect: isDirect,
+                        RelayRegion: string.IsNullOrWhiteSpace(relay) ? null : relay));
                 }
             }
 

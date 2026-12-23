@@ -1,11 +1,30 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace SwiftBeam.Core.Protocol;
 
 public static class FrameProtocol
 {
+    public static void ConfigureTransferSocket(Socket socket)
+    {
+        try { socket.NoDelay = true; } catch { }
+        try { socket.SendBufferSize = ProtocolConstants.SocketBufferBytes; } catch { }
+        try { socket.ReceiveBufferSize = ProtocolConstants.SocketBufferBytes; } catch { }
+        try
+        {
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 15);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 5);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
+        }
+        catch
+        {
+            // Keep-alive tuning is best-effort across OS kernels
+        }
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

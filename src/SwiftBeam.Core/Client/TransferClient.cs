@@ -45,12 +45,7 @@ public sealed class TransferClient : IAsyncDisposable
     {
         await DisconnectAsync().ConfigureAwait(false);
 
-        var tcp = new TcpClient
-        {
-            NoDelay = true,
-            SendBufferSize = ProtocolConstants.SocketBufferBytes,
-            ReceiveBufferSize = ProtocolConstants.SocketBufferBytes
-        };
+        var tcp = new TcpClient();
 
         try
         {
@@ -66,6 +61,8 @@ public sealed class TransferClient : IAsyncDisposable
             {
                 await tcp.ConnectAsync(target.Host, target.Port, handshakeToken).ConfigureAwait(false);
             }
+
+            FrameProtocol.ConfigureTransferSocket(tcp.Client);
 
             var rawStream = tcp.GetStream();
 
@@ -245,7 +242,8 @@ public sealed class TransferClient : IAsyncDisposable
         long length,
         Action<int> onBytesSent,
         CancellationToken ct = default,
-        bool allowCompression = false)
+        bool allowCompression = false,
+        Microsoft.Win32.SafeHandles.SafeFileHandle? sharedSourceHandle = null)
     {
         await _ioLock.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -254,9 +252,10 @@ public sealed class TransferClient : IAsyncDisposable
             bool allowCompress = allowCompression && CompressionHelper.ShouldCompressFile(localSourcePath);
 
             // Open local handle BEFORE sending PushChunkRequest so any local file/permission error fails before putting frames on the wire
-            using var handle = length > 0
+            using var ownedHandle = (length > 0 && (sharedSourceHandle is null || sharedSourceHandle.IsClosed || sharedSourceHandle.IsInvalid))
                 ? File.OpenHandle(localSourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous | FileOptions.SequentialScan)
                 : null;
+            var handle = ownedHandle ?? sharedSourceHandle;
 
             bool headerSent = false;
             bool ackReceived = false;

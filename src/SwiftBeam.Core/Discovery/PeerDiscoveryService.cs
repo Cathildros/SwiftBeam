@@ -439,7 +439,9 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
         if (!snapshot.IsRunning || snapshot.OnlinePeers.Count == 0)
             return;
 
-        // 1. Send fast unicast UDP PROBEs to every online Tailscale peer (full SwiftBeam v1.7+ metadata exchange)
+        // 1. Update route hints (Direct vs Relay) on any known peers & send fast unicast UDP PROBEs
+        UpdateTailscaleRouteHints(snapshot.OnlinePeers);
+
         var udpTasks = new List<Task>(snapshot.OnlinePeers.Count);
         foreach (var tsPeer in snapshot.OnlinePeers)
         {
@@ -499,6 +501,30 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
         }
     }
 
+    private void UpdateTailscaleRouteHints(IReadOnlyList<TailscalePeerRecord> tsPeers)
+    {
+        bool changed = false;
+        lock (_peersLock)
+        {
+            foreach (var ts in tsPeers)
+            {
+                string route = ts.RouteLabel;
+                foreach (var peer in _peers.Values)
+                {
+                    if (peer.OrderedEndpoints.Any(e => e.Host.Equals(ts.IPv4Address, StringComparison.OrdinalIgnoreCase)) &&
+                        !string.Equals(peer.TailscaleRouteLabel, route, StringComparison.Ordinal))
+                    {
+                        peer.TailscaleRouteLabel = route;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        if (changed)
+            PeersChanged?.Invoke(GetPeersSnapshot());
+    }
+
     private void RegisterTailscaleFallbackPeer(TailscalePeerRecord tsPeer, int port)
     {
         string fallbackId = $"ts-{tsPeer.IPv4Address}";
@@ -522,14 +548,25 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
                     tsPeer.OsPlatform,
                     port,
                     requiresPin: true,
-                    allowUnencrypted: false);
+                    allowUnencrypted: false)
+                {
+                    TailscaleRouteLabel = tsPeer.RouteLabel
+                };
                 _peers[fallbackId] = peer;
                 changed = true;
             }
-            else if (peer.DeviceName != tsPeer.HostName)
+            else
             {
-                peer.DeviceName = tsPeer.HostName;
-                changed = true;
+                if (peer.DeviceName != tsPeer.HostName)
+                {
+                    peer.DeviceName = tsPeer.HostName;
+                    changed = true;
+                }
+                if (peer.TailscaleRouteLabel != tsPeer.RouteLabel)
+                {
+                    peer.TailscaleRouteLabel = tsPeer.RouteLabel;
+                    changed = true;
+                }
             }
 
             peer.UpsertEndpoint(tsPeer.IPv4Address, port, LinkKind.Tailscale);

@@ -779,6 +779,7 @@ public sealed class TransferManager : IAsyncDisposable
         {
             if (item.Direction == TransferDirection.Push)
             {
+                var sourceHandle = length > 0 ? item.GetOrOpenSourceReadHandle() : null;
                 var ack = await client.PushRangeAsync(
                     item.RemoteRelativePath,
                     item.LocalDestinationPath,
@@ -798,7 +799,8 @@ public sealed class TransferManager : IAsyncDisposable
                             item.CurrentSpeedBytesPerSec = totalSent / sw.Elapsed.TotalSeconds;
                     },
                     ct,
-                    allowCompression: _useSmartCompression).ConfigureAwait(false);
+                    allowCompression: _useSmartCompression,
+                    sharedSourceHandle: sourceHandle).ConfigureAwait(false);
 
                 if (!ack.Success)
                     throw new InvalidOperationException(ack.Error ?? "Remote peer rejected uploaded chunk.");

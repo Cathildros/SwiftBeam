@@ -29,6 +29,7 @@ public sealed class PeerInfo
     public int Port { get; set; }
     public bool RequiresPin { get; set; }
     public bool AllowUnencrypted { get; set; }
+    public string? TailscaleRouteLabel { get; set; }
     public DateTime LastSeenUtc { get; set; }
 
     public PeerInfo(string serverId, string deviceName, string osPlatform, int port, bool requiresPin, bool allowUnencrypted)
