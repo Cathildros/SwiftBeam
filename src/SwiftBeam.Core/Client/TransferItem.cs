@@ -329,7 +329,7 @@ public sealed class TransferItem : IDisposable
             _completedChunkBytes += GetChunkLength(chunkIndex);
             _inFlightChunks = Math.Max(0, _inFlightChunks - 1);
 
-            if (_inFlightChunks == 0 && Status is TransferStatus.Paused or TransferStatus.Cancelled)
+            if (_inFlightChunks == 0 && Status is TransferStatus.Paused or TransferStatus.Cancelled or TransferStatus.Failed)
             {
                 CloseHandleLocked();
                 if (Status == TransferStatus.Cancelled && _deletePartialsOnClose && Direction == TransferDirection.Pull)

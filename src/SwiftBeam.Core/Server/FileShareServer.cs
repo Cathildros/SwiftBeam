@@ -1762,6 +1762,11 @@ public sealed class FileShareServer : IAsyncDisposable
                 ArrayPool<byte>.Shared.Return(compBuf);
             }
 
+            // Release handle refcount BEFORE sending PushChunkAck so an immediate PushFinalizeRequest
+            // from the client never races with a still-open Windows file handle!
+            entry?.Release();
+            entry = null;
+
             await FrameProtocol.WriteJsonFrameAsync(stream, FrameType.PushChunkAck, new PushChunkAckMessage(true), ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not IOException and not EndOfStreamException)
@@ -1821,6 +1826,12 @@ public sealed class FileShareServer : IAsyncDisposable
             if (_activePushHandles.TryRemove(partPath, out var openEntry))
             {
                 openEntry.RequestDispose();
+                if (openEntry.IsInUse)
+                {
+                    var deadline = Environment.TickCount64 + 2000;
+                    while (openEntry.IsInUse && Environment.TickCount64 < deadline)
+                        await Task.Delay(10, ct).ConfigureAwait(false);
+                }
             }
 
             string? dir = Path.GetDirectoryName(fullPath);
@@ -1850,7 +1861,7 @@ public sealed class FileShareServer : IAsyncDisposable
 
             if (!string.IsNullOrWhiteSpace(req.ExpectedSha256Hex))
             {
-                await using var fs = new FileStream(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, 256 * 1024, FileOptions.SequentialScan | FileOptions.Asynchronous);
+                await using var fs = new FileStream(partPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 256 * 1024, FileOptions.SequentialScan | FileOptions.Asynchronous);
                 byte[] hash = await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false);
                 string actualHex = Convert.ToHexString(hash).ToLowerInvariant();
                 if (!actualHex.Equals(req.ExpectedSha256Hex, StringComparison.OrdinalIgnoreCase))

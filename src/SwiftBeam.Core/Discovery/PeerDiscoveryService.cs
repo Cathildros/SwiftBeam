@@ -258,6 +258,16 @@ public sealed class PeerDiscoveryService : IAsyncDisposable
 
             bool hadEndpoint = peer.OrderedEndpoints.Any(e => e.Host.Equals(host, StringComparison.OrdinalIgnoreCase));
             peer.UpsertEndpoint(host, beacon.TransferPort, linkKind);
+            if (linkKind == LinkKind.Tailscale)
+            {
+                var tsMatch = _latestTailscaleStatus.OnlinePeers
+                    .FirstOrDefault(p => p.IPv4Address.Equals(host, StringComparison.OrdinalIgnoreCase));
+                if (tsMatch is not null && !string.Equals(peer.TailscaleRouteLabel, tsMatch.RouteLabel, StringComparison.Ordinal))
+                {
+                    peer.TailscaleRouteLabel = tsMatch.RouteLabel;
+                    changed = true;
+                }
+            }
             if (!hadEndpoint) changed = true;
         }
 
